@@ -38,10 +38,10 @@ the rest — in its dated parentheticals; `docs/RECORD-NOTES.md` is the legend.)
 8. **A new surface to maintain.** Per-repo vendored `.gob/` plus `.hermes/skills/` means
    upgrade debt in every adopted repo, plus one more command pair to learn. The counter is that
    the alternative — profile copies — already failed.
-9. **Seven rows are labelled `advisory`, and all seven are prose a reader, not a command,**
+9. **Eight rows are labelled `advisory`, and all eight are prose a reader, not a command,**
    **checks:** `HP-04`, `HS-03`, `CM-02`, `DOC-01` and `DOC-02` (`SC-09` was withdrawn on
    2026-11-25 — see #67 and docs/AUDIT-2026-11-25-framework-agnostic.md), joined on 2026-11-27
-   by `GT-06` and `EX-01` (see #68 and #69). Each is counted and capped, but a
+   by `GT-06` and `EX-01` (see #68 and #69), and on 2026-11-29 by `CW-01` (see #70). Each is counted and capped, but a
    counted rule is still not an enforced one, and **the cap is a policy, not a proof.**
 10. **It does not reduce the profile-skill surface.** It only stops that surface from growing
     with project procedures; the existing divergence is a separate cleanup.
@@ -669,6 +669,17 @@ the Node the gates ran under.
     another's). Not yet an engine check because the engine cannot see the emitter's output - it
     would have to build the thing first. Fragments assembled at runtime from a string the repo
     never writes stay outside any check.
+70. **`CW-01` — anti-slop copy, advisory (added 2026-11-29).** Public-facing copy (README,
+    marketing, UI strings, release notes) is read against the anti-slop discipline: no fabricated
+    proof, no decorative status claims, no uniform sentence rhythm, no sentence that restates the
+    thing it names. The over-edit guard matters as much as the filter: clean grammar, mixed
+    registers, dry prose, a single transition word and curly quotes are NOT evidence of a machine,
+    and quotations, titles, proper names and era-bound references are left alone. Not an engine
+    check because nothing machine-checks copy - a grep for em dashes or "AI words" reds legitimate
+    prose. Provenance: miqdadbadjuber/anti-slop (MIT), the copywriting pack's "What NOT to flag"
+    list and R-31 dialect doctrine; the pack is not vendored, the row points at the practice. The
+    row's control site is this repo's own public copy - `README.md` and `docs/*.md` are written
+    under the discipline they name.
 
 ---
 
@@ -690,7 +701,7 @@ rung below must be *demonstrably unable* to see it - the reason is recorded in t
 1. **No network at verify time.** `README.md` K4: a network call at verify time breaks the
    offline dependency contract. A row that needs the network is not a verify-time row.
 2. **`enforced_by` is a closed enum** (`script`, `lint`, `gate`, `advisory`) and `check` is one of:
-   a real command, the literal `advisory`, prose that names its reader (the library's `GT-06`/`EX-01`
+   a real command, the literal `advisory`, prose that names its reader (the library's `GT-06`/`EX-01`/`CW-01`
    rows end in ", read by a human" — the engine advisories them instead of executing the prose as a
    shell command), or `goblin-verify --only <ID>` for a multi-line body.
    Every row here obeys that, and `IN-03` fails the manifest otherwise.

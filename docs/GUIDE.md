@@ -433,7 +433,7 @@ scolding.
 Two readings that are easy to get wrong:
 
 - **Advisory rows are not passes.** No row of the shipped matrix is labelled `advisory` — the
-  seven advisory rows moved to the library (`gob verify --library`), so a default install sits at
+  eight advisory rows moved to the library (`gob verify --library`), so a default install sits at
   0 of 10 on `advisory_ceiling: 10`. Enabling one from the library spends a slot: adding
   unenforceable rules eventually fails verify until one is removed. That is intentional.
 - **Vacuously-passing rows are not proven.** A rule about "the first review note" passes when there
@@ -739,7 +739,7 @@ reason: every ban self-selects by its `applies_when` — a GLOB (`BN-01`/`BN-02`
 match only `.ts`/`.tsx`/`.js`/`.jsx`, so with no such source each reports itself *not
 applicable*) — and `FM-01`/`FM-02`, which
 have no feature map yet (`feature_map:` ships empty on purpose: a fresh install must not be
-born RED — G1, `docs/LIMITS.md` #30). Thirty-four further rows are **not skipped but OFF** —
+born RED — G1, `docs/LIMITS.md` #30). Thirty-five further rows are **not skipped but OFF** —
 they live in the library (`gob verify --library`), the rows that are not right for every repo.
 Every skip above is a *not yet*, not a pass.
 
@@ -863,7 +863,7 @@ you); `SK-01`, `SK-02`
 and `SK-04` RUN (the core procedure tier is vendored under `.gob/skills/` on every install),
 plus the not-yet rows: `BN-01`/`BN-02`/`BN-03`/`BN-05` have no `.ts`/`.js` source for their
 `applies_when` glob and each reports itself *not applicable* — and `FM-01`/`FM-02`
-(no feature map yet). Thirty-four further rows are held in the **library** (`gob verify
+(no feature map yet). Thirty-five further rows are held in the **library** (`gob verify
 --library`) — off by default, each with the line that turns it on. The round-shaped rows
 (`PG-*`) and the corpus rows (`RC-*`) are library rows now, so the first-step list is a list of
 work, not a list of FAILs.
@@ -951,7 +951,7 @@ closed and now ENFORCED (`IN-03`'s third clause, Z1-5): `script`, `lint`, `gate`
 plus `test` for a source-scope row, whose check is a script under `tests/` run by
 `tests/run-tests.sh`.
 
-Measured shape of this table: **30 rows** - 26 target, 4 source; advisory 0, gate 4, lint 14, script 9, test 3 (the on-by-default matrix, `.gob/manifest/enforcement.tsv`). The **library** (`library.tsv`) holds a further **34 rows**, all `scope:target`, off by default. The table below renders the **full 64-rule set** (matrix + library) so a reader sees the whole contract; the 34 library rows are the ones `gob verify --library` names.
+Measured shape of this table: **30 rows** - 26 target, 4 source; advisory 0, gate 4, lint 14, script 9, test 3 (the on-by-default matrix, `.gob/manifest/enforcement.tsv`). The **library** (`library.tsv`) holds a further **35 rows**, all `scope:target`, off by default. The table below renders the **full 65-rule set** (matrix + library) so a reader sees the whole contract; the 35 library rows are the ones `gob verify --library` names.
 
 ### The rows
 
@@ -1016,6 +1016,7 @@ Measured shape of this table: **30 rows** - 26 target, 4 source; advisory 0, gat
 | `RC-03` | target | script | A lab repo tracks no extracted byte: scripts, notes, manifests, docs only. | goblin-verify --only RC-03 | Two clauses: every tracked path falls under a declared allowlist (`scripts/`, `notes/`, `manifests/`, root docs - the harness's own `.gob/` and `.hermes/` files and the `.gitignore` block it appends are the install, not the lab's content, and are excluded the way `FM-02` excludes them); and no tracked file's sha256 equals any hash in a `manifests/*.sha256`. The manifest itself lists paths and hashes, which the lab repo's own README explicitly permits - the check is about *bytes*, and it must not read the manifest as a violation. SKIPs with a reason when no `manifests/` exists. Cannot see a payload renamed and re-encoded - which is why the allowlist is a second, independent trap. |
 | `RC-04` | target | lint | The acquisition record exists, and the manifest names the target and its source. | goblin-verify --only RC-04 | The header block must name a target slug + version, a source store, and a checksum (md5 or sha256 hex); the manifest must hold a `*.apk` row, the header's named apk must be that row, and a 64-hex token in the header, if present, must equal the row's sha256 (a header carrying only the md5 passes - the comparison is conditional in the engine). Weakest of the four: it proves a record EXISTS, not that the number came from the store (`HP-03`'s defect). It is the first to cut if the matrix gets heavy. |
 | `EX-01` | target | advisory | A fragment that carries its own style block anchors every rule to that fragment's own identity; two instances on one page must not share a selector. | fragment emitters, read by a human | A generated fragment's <style> is a document-wide stylesheet: N instances collide on bare element and class selectors, and the failure is silent and per-instance (one instance's hover rule wins over another's). Not yet an engine check because the engine cannot see the emitter's output - it would have to build the thing first. Fragments assembled at runtime from a string the repo never writes stay outside any check. |
+| `CW-01` | target | advisory | Public-facing copy avoids the generic-AI-output failures: no fabricated proof, no decorative status claims, no uniform sentence rhythm, no sentence that restates the thing it names; quotations, titles, proper names and era-bound references are left alone. | copy prose, read by a human | Nothing machine-checks copy - a checker that greps for em dashes or "AI words" produces false REDs on legitimate prose (a quotation, a title, a dry sentence). The reading standard is the anti-slop What-NOT-to-flag list: clean grammar, mixed registers, dry prose, a single transition word and curly quotes are not evidence of a machine. Provenance: miqdadbadjuber/anti-slop (MIT); the pack is not vendored, the row points at the practice. |
 | `PR-01` | source | test | The installer never writes outside its target. | tests/run-tests.sh | — |
 | `PR-02` | source | test | A second install is a no-op, and an upgrade reports created/updated/unchanged. | tests/run-tests.sh | — |
 | `PR-03` | source | test | Every target-scope check goes RED under its own violation. | tests/run-tests.sh | — (the negative control the verifier re-runs) |
@@ -1035,17 +1036,19 @@ refuses to pretend about).
 - **DOC-02** (no check at all) - System-level changes are recorded wherever the project's standard says they live.
 - **GT-06** (a reader, not a command) - The assertion bodies are read by a human: a gate holding two literals it typed itself can never fail.
 - **EX-01** (a reader, not a command) - The fragment emitters are read by a human: two instances on one page must not share a selector.
+- **CW-01** (a reader, not a command) - The public copy is read by a human against the What-NOT-to-flag list: a quotation, a title, a dry sentence and a curly quote stay; fabricated proof and decorative status claims go. Provenance: miqdadbadjuber/anti-slop (MIT).
 
 `advisory_ceiling` (default 10) caps that count: **SK-03 fails the run when the advisory
 count exceeds it.** The number of unenforceable rules is itself a gate. Measured (v3):
 `advisory 5 of ceiling 10`; measured 2026-11-27 (GT-06 and EX-01 joined the library):
-`advisory 7 of ceiling 10`.
+`advisory 7 of ceiling 10`; measured 2026-11-29 (CW-01 joined the library):
+`advisory 8 of ceiling 10`.
 
 **The budget, stated so the next rule author does not have to work it out (V1/G8-5).** The
-count is 7 of a ceiling of 10, so **three advisory slots are free**: a tenth advisory row is
+count is 8 of a ceiling of 10, so **two advisory slots are free**: a tenth advisory row is
 available, but the one after the ceiling FAILs `SK-03` unless the ceiling is raised in the same
 change, with the reason written down. `SK-03` prints the arithmetic on every run
-(`advisory 7 of ceiling 10 (3 free slots)`), and a ceiling that is not a number is a FAIL rather
+(`advisory 8 of ceiling 10 (2 free slots)`), and a ceiling that is not a number is a FAIL rather
 than a silent ADVISORY. The v3 cuts returned the slots the model/role/loop, dependency-audit and
 CI rows had spent.
 
