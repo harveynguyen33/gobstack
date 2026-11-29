@@ -54,6 +54,19 @@ version recorded in a target's `.goblin/installed.json` and the source `VERSION`
   promotes them into catalogue.tsv by PR or edit. `--write` honours only the proposal's TICKED
   rows, through `gob extras install` itself — one allowlist, one code path.
 
+## 0.7.3 (categories: the anti-slop filter is inventoried)
+
+- **`manifest/categories.tsv` gains a fourth external pack: `anti-slop`.** MIT, v3.2.33,
+  `github.com/miqdadbadjuber/anti-slop` — six `SKILL.md` packs (a 40-rule filter in three tiers
+  behind a delivery gate, plus ui / copywriting / human / layoutmobile / code-comment) that catch
+  the generic-output failure modes mechanical checks do not: fabricated proof, decorative status,
+  comments that restate the line, uniform rhythm in copy. Its `fits_when` requires a target that
+  ships a web surface or user-facing copy, so a repo with neither records `declined` with a
+  reason. Data only — no executable line reads the file; the agent adjudicates the row at init and
+  writes `compose-decisions.tsv`. Not vendored: a project installs the upstream skill files itself
+  under the SK-01..04 lane every external pack uses, and a skipped pack stays visible as a
+  decision rather than quietly missing.
+
 ## 0.7.2 (installer: a re-install keeps every line the project declared)
 
 The carry in 0.7.1 was a LIST of seven names (`CARRY_KEYS`). Every other key the render drew
