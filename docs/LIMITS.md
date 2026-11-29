@@ -718,6 +718,14 @@ the Node the gates ran under.
     idle machine passes where a median over ten runs would not. The tolerance is the row's whole
     honesty: there is no dispersion check, no outlier rejection and no host normalisation behind
     it, so a baseline recorded on a faster machine can only be caught if the tolerance is small.
+75. **An exit code names how a process ended, never why (added 2026-11-29).** Two failed runs of one
+    delegated card were recorded `crashed [worker lost: EOFError]`; the event stream beside them said
+    `reclaimed [manual]` and named the reason — a second supervisor enforcing a deferral the scheduler
+    did not read. `SIGTERM` followed by `EOF` on a managed pipe is what *every* external `kill` looks
+    like, so it is a shape shared by intention and by accident, and a report that reads it as "the
+    worker crashed" is naming a cause it never measured. No row can read intent out of a log. The
+    discipline, for any agent writing up a failure: quote the event that names the cause, and if the
+    only evidence is an exit code, say the cause is unknown rather than inventing a plausible one.
 
 ---
 
