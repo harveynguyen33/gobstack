@@ -37,6 +37,24 @@ version recorded in a target's `.goblin/installed.json` and the source `VERSION`
   bare id with no check cell. `tests/t-extend.sh` proves the loop end to end through the real file:
   a library row off, then on and green, then red under its violation with its remedy, then refused
   when miswritten, then off again.
+## Unreleased (feat/extras-catalogue)
+
+- **`gob extras`: the curated catalogue (the surface is seven verbs).** The catalogue
+  (`extras-catalogue/catalogue.tsv`, 41 researched rows in 17 columns: 18 RECOMMEND incl.
+  `impeccable`, MAYBE/SKIP carried with verdicts) is browsed (`list [category]`, `show <id>`)
+  and installed (`install <id...>` — skills per the sync_platforms pattern or `.gob/extras/`,
+  mcp rows as an ask-once `.mcp.json` merge, workflows into `.gob/playbooks/`). The catalogue
+  is the ALLOWLIST: an unknown id or a SKIP verdict refuses; installs copy from the vendored
+  `extras-catalogue/payload/` — no network, no download path.
+- **`gob init` suggests extras; it never installs them.** The AGENT BRIEF carries
+  `catalogue_suggestions` (matches-column rows; RECOMMEND pre-ticked, MAYBE visible and
+  unticked, SKIP never) and the `discover_extras` tier: web-found candidates proposed under a
+  fixed schema (`source_url`/`license`/`rationale`/`suggested_kind`), inert until the curator
+  promotes them into catalogue.tsv by PR or edit. `--write` honours only the proposal's TICKED
+  rows, through `gob extras install` itself — one allowlist, one code path.
+
+## 0.7.6 (curation: a dependency floor resolves, a performance baseline is re-measured)
+
 - **`DP-02` (library row, off by default): an override resolves, it is not just declared.** The
   `package.json` `overrides`/`resolutions` floor is certified against the tree that actually
   installs: `npm ls <pkg> --all --workspaces=false --json` must show every hit satisfying the
@@ -54,22 +72,6 @@ version recorded in a target's `.goblin/installed.json` and the source `VERSION`
   `perf.cmd` or `perf.baseline_value` SKIPs naming the missing half. A repo opts in through
   `.gob/manifest/enforcement.local.tsv`. One measurement is one sample and the tolerance is the
   row's whole honesty — docs/LIMITS.md #74.
-
-## Unreleased (feat/extras-catalogue)
-
-- **`gob extras`: the curated catalogue (the surface is seven verbs).** The catalogue
-  (`extras-catalogue/catalogue.tsv`, 41 researched rows in 17 columns: 18 RECOMMEND incl.
-  `impeccable`, MAYBE/SKIP carried with verdicts) is browsed (`list [category]`, `show <id>`)
-  and installed (`install <id...>` — skills per the sync_platforms pattern or `.gob/extras/`,
-  mcp rows as an ask-once `.mcp.json` merge, workflows into `.gob/playbooks/`). The catalogue
-  is the ALLOWLIST: an unknown id or a SKIP verdict refuses; installs copy from the vendored
-  `extras-catalogue/payload/` — no network, no download path.
-- **`gob init` suggests extras; it never installs them.** The AGENT BRIEF carries
-  `catalogue_suggestions` (matches-column rows; RECOMMEND pre-ticked, MAYBE visible and
-  unticked, SKIP never) and the `discover_extras` tier: web-found candidates proposed under a
-  fixed schema (`source_url`/`license`/`rationale`/`suggested_kind`), inert until the curator
-  promotes them into catalogue.tsv by PR or edit. `--write` honours only the proposal's TICKED
-  rows, through `gob extras install` itself — one allowlist, one code path.
 
 ## 0.7.5 (metadata: the repository URL, and the census that could hide)
 
