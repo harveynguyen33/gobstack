@@ -3,14 +3,14 @@
 # own violation. A verifier that only ever prints GREEN is a failure, and this is the file that
 # proves it is not one. Run by tests/run-tests.sh.
 #
-# One control per target-scope row: 107 `expect_red` call sites and 42 `expect_green`
-# — 149 calls over all 60 of the rule set's target rows (the four source-scope rows
-# carry controls of their own in tests/run-tests.sh). Batch 2b-ii: 34 of those 60 rows are
+# One control per target-scope row: 108 `expect_red` call sites and 42 `expect_green`
+# — 150 calls over all 61 of the rule set's target rows (the four source-scope rows
+# carry controls of their own in tests/run-tests.sh). Batch 2b-ii: 35 of those 61 rows are
 # off-by-default (the LIBRARY, manifest/library.tsv); this file drives them by first enabling
 # them (enable_lib_row) exactly as a repo would, so no moved check loses its control. Measured at
-# this revision: 60 distinct ids against the matrix+library, 0 phantom ids and 0 target row left
+# this revision: 61 distinct ids against the matrix+library, 0 phantom ids and 0 target row left
 # The census is recomputed from this file by tests/t-doc-promises.sh;
-# README's census sentence must read `149 over 60 target rows`.
+# README's census sentence must read `150 over 61 target rows`.
 #
 # The rows whose check column is literally `advisory` carry a WIRE control: it replaces the row's
 # check with a command that fails and proves the row is wired into the runner, not that the rule
@@ -1440,8 +1440,10 @@ restore_all
 # run goes RED. Same shape as the HP-04 control.
 m_gt_06()         { m_row_fails GT-06; }
 m_ex_01()         { m_row_fails EX-01; }
+m_cw_01()         { m_row_fails CW-01; }
 expect_red "GT-06 (advisory row: wired, not biting)" GT-06 1 m_gt_06
 expect_red "EX-01 (advisory row: wired, not biting)" EX-01 1 m_ex_01
+expect_red "CW-01 (advisory row: wired, not biting)" CW-01 1 m_cw_01
 restore_all
 
 FINAL=$(bash .gob/bin/goblin-verify 2>&1); FINAL_RC=$?

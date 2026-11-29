@@ -90,14 +90,15 @@ first, and `gob init --write` writes it for you); `SK-01`, `SK-02` and
 `SK-04` **run** (the core procedure tier is vendored under `.gob/skills/` on every install);
 `BN-01`/`BN-02`/`BN-03`/`BN-05` match only `.ts`/`.tsx`/`.js`/`.jsx` and have no such source, so
 each reports itself *not applicable*;
-and `FM-01`/`FM-02` have no feature map yet. **Thirty-four further rows are OFF by default** —
+and `FM-01`/`FM-02` have no feature map yet. **Thirty-five further rows are OFF by default** —
 they are not skipped, they are held in the **library** (`gob verify --library`), the discovery
 surface for the extend mechanism: the spec/round rows (`SP-01`..`SP-03`), the ratchet rows
 (`GT-04`/`GT-05`), the replay rows (`HS-01`..`HS-03`), commit hygiene (`CM-02`/`CM-03`),
 the PR-gate rows (`PG-01`..`PG-03`), the runtime-data rows (`DS-01`/`DS-02`), the doc rows
 (`DOC-01`/`DOC-02`), the security rows (`SC-02`..`SC-06`), the perf baseline (`PF-01`),
 the reference corpus (`RC-01`..`RC-04`), the archive switch (`CL-02`), the portability row
-(`PT-01`) and the doctor row (`VA-01`). A default run states the library count in its summary, so
+(`PT-01`) and the doctor row (`VA-01`); the anti-slop copy row (`CW-01`) reads public copy
+against the What-NOT-to-flag list. A default run states the library count in its summary, so
 a green run is never the whole story. Full inventory: `gob verify --library`. Turn one on by
 pasting the line `--library` prints into `.gob/manifest/enforcement.local.tsv` (repo-local,
 committed with the repo); the run then names it `enabled-locally` in its summary. The file is
@@ -204,7 +205,7 @@ yet, not red). Every run prints what it cannot see.
     bash tests/run-tests.sh
 
 Runs the source-scope rules (PR-01..PR-04) and the test scripts, including `t-verify-red.sh` —
-one control per target-scope row (149 over 60 target rows), each required to go RED and then
+one control per target-scope row (150 over 61 target rows), each required to go RED and then
 restored. **A verifier that only ever prints GREEN is a failure**, so that file is the one that
 matters most.
 
@@ -299,7 +300,7 @@ bounded panel, a pinned-SHA verdict. What does not transfer is cut, with the rea
 #### D1 — the enforcement matrix is an executable artifact, not a document
 
 `manifest/enforcement.tsv` has one row per rule. The `check` column holds a real command, the
-literal `advisory`, prose that names its reader (the library's `GT-06`/`EX-01` rows end in
+literal `advisory`, prose that names its reader (the library's `GT-06`/`EX-01`/`CW-01` rows end in
 ", read by a human" and the engine advisories them), or the marker `goblin-verify --only <ID>` for
 a check that needs more than
 one shell line. A self-check row (IN-03) fails the manifest when a row has neither, and SK-03
