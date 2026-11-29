@@ -158,6 +158,83 @@ run UI-01
 want "a stylesheet only under node_modules/ is not the tracked set" SKIP
 out_has "the skip reason is stated (excluded tree)" "no tracked stylesheet — nothing hides a focus ring"
 
+# 13. a prettier-formatted multi-line opening tag — the lang sits on the SECOND line, and the
+# rule reads the whole tag, not just the line that matched `<html` (F3)
+fixture a11y-multiline
+printf '<html\n  lang="en">\n<body></body>\n</html>\n' > pretty.html
+git add -A && git commit -q -m "html"
+run A11Y-01
+want "multi-line opening tag, lang on the second line" PASS
+out_has "the pass names the document set" "1 document(s), 0 not a document"
+
+# 14. the same shape with no lang must stay FAIL — the read-forward is bounded and fail-closed
+fixture a11y-multiline-bad
+printf '<html\n  data-framework="x">\n<body></body>\n</html>\n' > pretty-bad.html
+git add -A && git commit -q -m "html"
+run A11Y-01
+want "multi-line opening tag without lang" FAIL
+out_has "the failing file is named with its line" "pretty-bad.html:1"
+
+# 15. an <html> tag carrying ONLY xml:lang — the XML twin is stripped before the lang search,
+# and the multi-line reader must not let it read as lang
+fixture a11y-xmllang
+printf '<html xml:lang="fr">\n<body></body>\n</html>\n' > xmlonly.html
+git add -A && git commit -q -m "html"
+run A11Y-01
+want "<html> with only xml:lang and no lang" FAIL
+out_has "the failing file is named with its line" "xmlonly.html:1"
+
+# 16. an installed repo whose tracked HTML files are all fragments — no <html> tag anywhere is
+# a SKIP with the none-is-a-document reason, not a vacuous pass and not a FAIL
+fixture a11y-fragments
+printf '<div>fragment one</div>\n' > frag1.html
+printf '<p>fragment two</p>\n' > partial.htm
+git add -A && git commit -q -m "html"
+run A11Y-01
+want "tracked HTML files that are all fragments (no <html> tag)" SKIP
+out_has "the skip reason is stated" "none is a document"
+
+# 17. the :focus rule may appear BEFORE the outline it rescues — order is not the mechanism
+fixture ui-focus-before
+printf 'a:focus { outline: thick }\na { outline: none }\n' > before.css
+git add -A && git commit -q -m "css"
+run UI-01
+want "the :focus rule appears BEFORE the outline: none" PASS
+
+# 18. the four shapes the comment stripper and the matcher used to get wrong (F2/F4)
+fixture ui-corners
+# F2: a // that opens a URL is not a comment — in .css nothing after it may be blanked
+printf 'a { background: url(//cdn.example.com/x.png); outline: none }\n' > url.css
+git add -A && git commit -q -m "css"
+run UI-01
+want "outline: none behind a url(//...) on the same line of a .css file" FAIL
+out_has "the failing file is named with its line" "url.css:1"
+git rm -q url.css
+# F4: a SCSS variable is not the outline property
+printf '$outline: none\n.x { color: blue }\n' > var.scss
+git add -A && git commit -q -m "scss"
+run UI-01
+want "a SCSS variable named outline is not the outline property" PASS
+git rm -q var.scss
+# F4: a custom property is not the outline property
+printf ':root { --outline: none }\n.x { color: blue }\n' > custom.css
+git add -A && git commit -q -m "css"
+run UI-01
+want "the custom property --outline is not the outline property" PASS
+git rm -q custom.css
+# F4: a length value is not the value none/0
+printf 'a { outline: 0.5px solid }\n' > half.css
+git add -A && git commit -q -m "css"
+run UI-01
+want "outline: 0.5px solid is not a disabled outline" PASS
+git rm -q half.css
+# F4: the !important form is still a disable — tightening the matcher must not lose it
+printf 'a { outline: none !important }\n' > imp.css
+git add -A && git commit -q -m "css"
+run UI-01
+want "outline: none !important still counts as a disable" FAIL
+out_has "the failing file is named with its line" "imp.css:1"
+
 echo
 if [ "$fail" -eq 0 ]; then echo "t-a11y-ui: PASS"; else echo "t-a11y-ui: FAIL"; fi
 rm -rf "$WORK"
