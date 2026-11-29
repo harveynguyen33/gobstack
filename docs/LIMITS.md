@@ -736,6 +736,21 @@ the Node the gates ran under.
     in a comment from a TODO in a string literal, and an excluded directory is excluded from the
     count entirely — a TODO under `node_modules/` is invisible to the gate by construction, not
     adjudicated, so a repo whose real TODO lives inside a vendored copy is not measured.
+77. **A consumer that exits early makes its producer fail, and under `pipefail` that is
+    indistinguishable from "no match" (added 2026-11-29).** The verifier runs `set -uo pipefail`,
+    so a pipeline's exit status is also its producer's. A probe like `printf '%s\n' "$css" |
+    grep -qi PATTERN` stops at the first match: on a stylesheet larger than the pipe buffer the
+    producer is still writing, takes `SIGPIPE`, exits 141, and the row reads a match as an
+    absence — the verdict depended on the file's size, not its content, and the printed remedy
+    (add the focus rule) was already satisfied. Measured pair on one generated >200 KB
+    stylesheet whose first line matches: the early-exit form returns 141 three runs out of
+    three, the drained form (`grep -ci PATTERN >/dev/null`, identical exit-code semantics)
+    returns 0. The rule: a consumer in a `pipefail` pipeline that can stop before its producer
+    finishes must drain the pipe (`-c` with output discarded, or an equivalent full-read form) —
+    never scope `pipefail` off to hide it. A control now proves it: a generated stylesheet whose
+    first line carries the match must PASS on an engine that drains and FAIL on one that does
+    not. The honest boundary: a drained consumer reads all of its input, so a huge file now
+    costs its full read every time the probe runs — correctness bought with bytes, deliberately.
 
 ---
 

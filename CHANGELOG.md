@@ -5,6 +5,17 @@ version recorded in a target's `.goblin/installed.json` and the source `VERSION`
 
 ## Unreleased (v3 core: a default row set + a library)
 
+- **A match can no longer read as "no match" under `pipefail`.** Every verifier probe whose
+  consumer exits at the first hit (`grep -q`, over a producer that can outwrite the pipe
+  buffer) SIGPIPEs that producer — exit 141 — and `set -uo pipefail` makes "the producer died"
+  and "the pattern is absent" the same exit status. Measured pair on one generated >200 KB
+  stylesheet whose first line matches: `grep -qi` → rc=141 three runs of three, `grep -ci …
+  >/dev/null` → rc=0; the old form failed a real 45-focus-rule stylesheet as "no :focus rule in
+  the same file". Eight pipeline sites now drain (`-c` with output discarded — identical
+  exit-code semantics); the sites left unchanged are the ones whose producer cannot outwrite
+  the buffer (a file-argument grep, a single line, or a bounded one-line producer). The
+  control: a generated first-line-match stylesheet must PASS, proven RED pre-fix and GREEN
+  post-fix. docs/LIMITS.md #77.
 - **`AG-01`: an instruction file changes only with a recorded approval.** `AGENTS.md` — the file
   the gates are read from, editable by the very worker the gate polices — is now hash-pinned to
   `.gob/agents.approved` (append-only: date · sha256 · approver · one-line reason, latest row

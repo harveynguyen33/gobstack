@@ -230,10 +230,28 @@ want "outline: 0.5px solid is not a disabled outline" PASS
 git rm -q half.css
 # F4: the !important form is still a disable — tightening the matcher must not lose it
 printf 'a { outline: none !important }\n' > imp.css
-git add -A && git commit -q -m "css"
+git add -A && git commit -q -m "imp"
 run UI-01
 want "outline: none !important still counts as a disable" FAIL
 out_has "the failing file is named with its line" "imp.css:1"
+
+# 19. the pipe-drain control: a stylesheet far larger than the pipe buffer whose FIRST line
+# carries the :focus match. The engine runs under `set -uo pipefail`; a consumer that exits at
+# the first match SIGPIPEs its producer (exit 141), which pipefail cannot tell from "no match",
+# so a focus rule that exists reads as absent and the row FAILs on size alone. The consumer
+# must drain the pipe; this case is RED on an engine whose probe exits early, GREEN on one
+# that reads all of its input. Generated here — no repository on this host is involved.
+fixture ui-bigfocus
+{
+  printf 'a:focus { color: blue }\n'
+  awk 'BEGIN { for (i = 0; i < 8000; i++) printf ".c%d { color: #%06d }\n", i, i }'
+  printf 'a { outline: none }\n'
+} > big.css
+bytes=$(wc -c < big.css)
+[ "$bytes" -ge 200000 ] || { note "FAIL control fixture too small: $bytes bytes"; fail=1; }
+git add -A && git commit -q -m "big"
+run UI-01
+want "the :focus match on line 1 of a ${bytes}-byte stylesheet still PASSes the row" PASS
 
 echo
 if [ "$fail" -eq 0 ]; then echo "t-a11y-ui: PASS"; else echo "t-a11y-ui: FAIL"; fi

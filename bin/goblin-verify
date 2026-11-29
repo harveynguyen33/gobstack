@@ -124,7 +124,7 @@ resolve_engine_dir() {
   ENGINE_FAIL=""
   ENGINE_DIR_DECLARED=""
   [ -f "$CONFIG" ] || return 0
-  [ -n "$(g_agents_keys "$CONFIG" | grep -qx engine_dir && echo 1)" ] || return 0
+  [ -n "$(g_agents_keys "$CONFIG" | grep -cx engine_dir >/dev/null && echo 1)" ] || return 0
   local dir
   dir=$(engine_yaml_raw)
   if [ -z "$dir" ]; then
@@ -569,7 +569,7 @@ check_in_04() {
     [ -n "$p" ] || continue
     n=$((n + 1))
     if [ ! -e "$ROOT/$p" ]; then printf 'pre-existing file vanished: %s\n' "$p"; bad=1; continue; fi
-    if printf '%s\n' "$files" | grep -qxF "$p"; then
+    if printf '%s\n' "$files" | grep -cxF "$p" >/dev/null; then
       printf 'pre-existing file was taken over by the install: %s\n' "$p"; bad=1
     fi
   done < <(g_json_object_strict "$INSTALLED" refused)
@@ -1800,7 +1800,7 @@ check_pg_01() {
     n=$((n + 1))
     head=$(sed -n 's/^head:[[:space:]]*//p' "$f" | head -n 1)
     if [ -z "$head" ]; then printf '%s: no head: line\n' "$(basename "$f")"; bad=1; continue; fi
-    if ! ( cd "$ROOT" && git rev-list --all 2>/dev/null | grep -q "^$head" ); then
+    if ! ( cd "$ROOT" && git rev-list --all 2>/dev/null | grep -c "^$head" >/dev/null ); then
       printf '%s: head %s is not in git rev-list --all\n' "$(basename "$f")" "$head"
       bad=1
     fi
@@ -2199,7 +2199,7 @@ check_dp_02() {
     nfloor=$((nfloor + 1))
     out=$( cd "$ROOT" && npm ls "$pkg" --all --workspaces=false --json 2>/dev/null )
     rc=$?
-    if ! printf '%s' "$out" | grep -q '^{'; then
+    if ! printf '%s' "$out" | grep -c '^{' >/dev/null; then
       printf 'the resolver could not certify %s: `npm ls %s --all --workspaces=false --json` produced no JSON tree (rc %s)\n' "$pkg" "$pkg" "$rc"
       bad=1; continue
     fi
@@ -2290,13 +2290,13 @@ check_bn_00() {
   row_ids=$(awk -F'\t' 'NR>1 && $1 ~ /^BN-/ && $1 != "BN-00" {print $1}' "$MANIFEST" | sort)
   while read -r id; do
     [ -n "$id" ] || continue
-    printf '%s\n' "$ban_ids" | grep -qx "$id" || { printf 'enforcement row %s has no ban in the table\n' "$id"; bad=1; }
+    printf '%s\n' "$ban_ids" | grep -cx "$id" >/dev/null || { printf 'enforcement row %s has no ban in the table\n' "$id"; bad=1; }
   done <<EOF
 $row_ids
 EOF
   while read -r id; do
     [ -n "$id" ] || continue
-    printf '%s\n' "$row_ids" | grep -qx "$id" || { printf 'ban %s has no enforcement row\n' "$id"; bad=1; }
+    printf '%s\n' "$row_ids" | grep -cx "$id" >/dev/null || { printf 'ban %s has no enforcement row\n' "$id"; bad=1; }
   done <<EOF
 $ban_ids
 EOF
@@ -2915,7 +2915,7 @@ check_rc_03() {
   while IFS= read -r p; do
     [ -n "$p" ] || continue
     h=$(g_sha256_file "$ROOT/$p")
-    if printf '%s' "$hashes" | grep -qxF "$h"; then
+    if printf '%s' "$hashes" | grep -cxF "$h" >/dev/null; then
       printf 'a reference-corpus payload is TRACKED in the lab repo: %s\n' "$p"
       bad=1
     fi
@@ -3118,7 +3118,7 @@ check_ui_01() {
     stripped=$(g_css_strip_comments "$ROOT/$f")
     hits=$(printf '%s\n' "$stripped" | grep -niE '(^|[^A-Za-z0-9_$-])[[:space:]]*outline[[:space:]]*:[[:space:]]*(none|0)([[:space:]]*!important)?[[:space:]]*(;|\}|$)' || true)
     [ -n "$hits" ] || continue
-    if printf '%s\n' "$stripped" | grep -qiE ':(focus|focus-visible|focus-within)([^[:alnum:]_-]|$)'; then
+    if printf '%s\n' "$stripped" | grep -ciE ':(focus|focus-visible|focus-within)([^[:alnum:]_-]|$)' >/dev/null; then
       continue
     fi
     bad=1
