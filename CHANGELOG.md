@@ -54,6 +54,38 @@ version recorded in a target's `.goblin/installed.json` and the source `VERSION`
   promotes them into catalogue.tsv by PR or edit. `--write` honours only the proposal's TICKED
   rows, through `gob extras install` itself — one allowlist, one code path.
 
+## 0.7.4 (rows: language, focus, and copy)
+
+Three rows, and the engine corners they exposed.
+
+- **`A11Y-01`: every shipped HTML document declares its language** (`script`, `target`, on by
+  default). A tracked `*.html`/`*.htm` with an `<html` tag must carry a non-empty `lang` on it;
+  `lang=""` fails, and `xml:lang` alone does not satisfy the rule. A file with no `<html` tag is
+  counted *not a document* — never a pass — and zero tracked HTML skips with the stated reason
+  instead of reporting an empty set as green. The probe reads the whole opening tag (up to 8 lines
+  / 500 chars), so a prettier-formatted multi-line `<html lang="en">` passes.
+- **`UI-01`: nothing hides the focus outline without replacing it** (`script`, `target`, on by
+  default). A stylesheet that sets `outline: none`/`0` must carry a `:focus`, `:focus-visible` or
+  `:focus-within` rule in the same file. Two text-probe corners, closed in both directions: `//`
+  line comments are stripped only in the SCSS flavours, so a `url(//cdn…)` on the same line no
+  longer blanks a real disable; and the matcher requires the exact property and value, so
+  `$outline: none`, `--outline: none` and `outline: 0.5px solid` stop failing. `outline: none
+  !important` is still a disable.
+- **`CW-01`: public copy is written, not generated** (`library`, opt-in, read by a human).
+  Fabricated proof, decorative status claims and sentences that restate the thing are the failure;
+  clean grammar, mixed registers, dry prose and curly quotes are not evidence of a machine, and a
+  secondhand quotation or an era-bound reference is left alone. The row states its own limit: no
+  checker reaches copy, and grepping for em dashes or "AI words" produces false reds on prose that
+  is simply correct.
+- Matrix: **32 enforcement + 35 library rows, 152 checks over 63 control ids.**
+- `tests/t-doc-sync.sh` now pins the spelled-out skip count in the docs to the live matrix, so the
+  prose can no longer drift behind a row the way it did in the previous census.
+
+If you maintain an existing install: A11Y-01 and UI-01 are on by default and run against
+*target* repos, so a project whose HTML lacks `lang`, or whose stylesheet disables the outline,
+will go red on the next `gobl verify`. That is the row working, not a regression — both rows name
+the file and the line, and `docs/LIMITS.md` #71/#72 states what each probe cannot see.
+
 ## 0.7.3 (categories: the anti-slop filter is inventoried)
 
 - **`manifest/categories.tsv` gains a fourth external pack: `anti-slop`.** MIT, v3.2.33,
