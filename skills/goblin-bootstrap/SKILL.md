@@ -15,12 +15,13 @@ Use when adopting goblin-stack in a repo, or starting one.
    exists (a target that already has a commit gets it filled in by the install; a repo with no
    commit yet keeps the scaffold's `0000000` placeholder, and that is the day-one red:
    `17 passed, 2 failed` - `HP-05` and `GT-02`).
-   Seven rows skip with a reason, and the reason matters: `SK-01`, `SK-02` and `SK-04` **run** (the
+   Nine rows skip with a reason, and the reason matters: `SK-01`, `SK-02` and `SK-04` **run** (the
    core procedure tier is vendored on every install, so the product no longer disables its own
    rows);
    `BN-01`/`BN-02`/`BN-03`/`BN-05` (this fresh repo has no `.ts` file for a ban's `applies_when`
    glob, so each reports *not applicable*);
-   and `FM-01`/`FM-02` (no feature map yet). Each is a *not yet*, not a pass. The other 32 target
+   and `FM-01`/`FM-02` (no feature map yet); and `A11Y-01`/`UI-01` (no tracked HTML / no tracked
+   stylesheet yet). Each is a *not yet*, not a pass. The other 35 target
    rows are held in the **library** (`gob verify --library`), off by default — the rows that are
    not right for every repo. The round-shaped rows (a first review, a real gate) are library rows
    now; the first-step list is a list of work, not a defect.

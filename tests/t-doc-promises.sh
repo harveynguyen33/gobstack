@@ -399,7 +399,7 @@ c_ids=$(printf '%s\n' "$c_sites" | grep -oE '[A-Z][A-Z0-9]{1,6}-[0-9]{2}$' | sor
 c_nids=$(printf '%s\n' "$c_ids" | grep -c .)
 # batch 2b-ii: a control id is legitimate if it names a row of the shipped MATRIX or a row of the
 # shipped LIBRARY (the moved rows keep their controls). 'every target row carries a control' now
-# spans both files: the 27 on-by-default target rows AND the 35 library rows. The id pattern is
+# spans both files: the 28 on-by-default target rows AND the 35 library rows. The id pattern is
 # widened past `[A-Z]{2,3}` because A11Y-01 carries digits inside the prefix — under the old
 # pattern the census could not see the row at all and would count a real row into nothing.
 c_phantom=$(comm -23 <(printf '%s\n' "$c_ids") \

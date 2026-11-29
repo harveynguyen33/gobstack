@@ -405,5 +405,37 @@ check "the GUIDE reference block lists gob mcp" "$?"
 norm_text docs/GUIDE.md | grep -q 'init --write writes a repo-root .mcp.json as part of the install'
 check "the GUIDE names the automatic repo-root .mcp.json write" "$?"
 
+# ---- the spelled skip census tracks the matrix (A11Y-01/UI-01: skip pin 7 -> 9) ---------------
+# README, GUIDE (twice) and the bootstrap skill enumerate the rows that skip on a fresh
+# default install and spell the count as a word ("Nine rows skip..."). The pin moved 7 -> 9
+# when A11Y-01 and UI-01 joined the skip set (no tracked HTML / no tracked stylesheet yet)
+# and the words were left behind - a stale word survives every numeric pin because the pins
+# are greps, not comparisons. This control maps the spelled word to its number and requires
+# it to equal the skip pin of a live default install - the matrix's own skip count, measured
+# by running the engine on a throwaway repo, never typed here. The only literal is the word
+# table itself.
+skip_word_num() {
+  case "$1" in
+    Seven) echo 7 ;; Eight) echo 8 ;; Nine) echo 9 ;;
+    Ten) echo 10 ;; Eleven) echo 11 ;; Twelve) echo 12 ;;
+    *) echo 0 ;;
+  esac
+}
+SKIP_WORDS=$(grep -hoE '(Seven|Eight|Nine|Ten|Eleven|Twelve) rows skip' \
+  README.md docs/GUIDE.md skills/goblin-bootstrap/SKILL.md | sort -u)
+N_WORDS=$(printf '%s\n' "$SKIP_WORDS" | grep -c .)
+check "the spelled skip census is written one way across the docs (found $N_WORDS distinct words)" "$([ "$N_WORDS" -eq 1 ] && echo 0 || echo 1)"
+SKIP_NUM=$(skip_word_num "${SKIP_WORDS%% rows*}")
+SYNC_WORK=$(mktemp -d)
+LIVE_SKIP=$( mkdir -p "$SYNC_WORK/census" && cd "$SYNC_WORK/census" \
+  && git init -q -b main \
+  && git config user.name census && git config user.email census@local \
+  && printf '# census fixture\n' > README.md && git add -A && git commit -qm seed \
+  && bash "$SRC/bin/goblin-install" --target . >/dev/null 2>&1 \
+  && bash .gob/bin/goblin-verify 2>/dev/null \
+  | grep -m1 -oE '[0-9]+ skipped' | tr -d '[:alpha:][:space:]' )
+rm -rf "$SYNC_WORK"
+check "the spelled skip census (${SKIP_WORDS%% rows*} = $SKIP_NUM) equals the live matrix skip pin ($LIVE_SKIP)" "$([ "$SKIP_NUM" = "$LIVE_SKIP" ] && echo 0 || echo 1)"
+
 if [ "$fail" -eq 0 ]; then note "t-doc-sync: PASS"; else note "t-doc-sync: FAIL"; fi
 exit "$fail"

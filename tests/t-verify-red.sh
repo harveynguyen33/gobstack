@@ -3,12 +3,12 @@
 # own violation. A verifier that only ever prints GREEN is a failure, and this is the file that
 # proves it is not one. Run by tests/run-tests.sh.
 #
-# One control per target-scope row: 108 `expect_red` call sites and 42 `expect_green`
-# — 150 calls over all 61 of the rule set's target rows (the four source-scope rows
-# carry controls of their own in tests/run-tests.sh). Batch 2b-ii: 35 of those 61 rows are
+# One control per target-scope row: 110 `expect_red` call sites and 42 `expect_green`
+# — 152 calls over all 63 of the rule set's target rows (the four source-scope rows
+# carry controls of their own in tests/run-tests.sh). Batch 2b-ii: 35 of those 63 rows are
 # off-by-default (the LIBRARY, manifest/library.tsv); this file drives them by first enabling
 # them (enable_lib_row) exactly as a repo would, so no moved check loses its control. Measured at
-# this revision: 61 distinct ids against the matrix+library, 0 phantom ids and 0 target row left
+# this revision: 63 distinct ids against the matrix+library, 0 phantom ids and 0 target row left
 # The census is recomputed from this file by tests/t-doc-promises.sh;
 # README's census sentence must read `152 over 63 target rows`.
 #

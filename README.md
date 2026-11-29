@@ -84,13 +84,14 @@ After installing, in this order:
 
 **A default install verifies green — `19 passed, 0 failed, 0 advisory,
 9 skipped`, exit 0 — once `HANDOFF.md` names a commit that exists. Before that edit the
-scaffold's `0000000` placeholder is the one expected red.** Seven rows skip: `AG-01` has no
+scaffold's `0000000` placeholder is the one expected red.** Nine rows skip: `AG-01` has no
 approval record yet (a plain install writes none; `gob approve-agents "<reason>"` records the
 first, and `gob init --write` writes it for you); `SK-01`, `SK-02` and
 `SK-04` **run** (the core procedure tier is vendored under `.gob/skills/` on every install);
 `BN-01`/`BN-02`/`BN-03`/`BN-05` match only `.ts`/`.tsx`/`.js`/`.jsx` and have no such source, so
 each reports itself *not applicable*;
-and `FM-01`/`FM-02` have no feature map yet. **Thirty-five further rows are OFF by default** —
+and `FM-01`/`FM-02` have no feature map yet; and `A11Y-01`/`UI-01` have no tracked HTML / no
+tracked stylesheet yet. **Thirty-five further rows are OFF by default** —
 they are not skipped, they are held in the **library** (`gob verify --library`), the discovery
 surface for the extend mechanism: the spec/round rows (`SP-01`..`SP-03`), the ratchet rows
 (`GT-04`/`GT-05`), the replay rows (`HS-01`..`HS-03`), commit hygiene (`CM-02`/`CM-03`),

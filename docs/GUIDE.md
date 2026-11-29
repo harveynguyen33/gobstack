@@ -172,7 +172,7 @@ and a summary line at the bottom:
 | `ADV` | advisory — a rule with no runnable check, **counted** | nothing, but know it is not enforced |
 
 **`SKIP` is not success and not failure.** It is the harness telling you the truth: "this rule has
-nothing to read yet." On a brand-new install, ten rows skip — because there is no `src/` for a
+nothing to read yet." On a brand-new install, nine rows skip — because there is no `src/` for a
 ban to scan, no feature map, no pinned pre-change commit. That is correct on day
 one. The list of what is still skipping *is* your onboarding checklist.
 
@@ -426,7 +426,7 @@ walk in §4 measured, step by step:
 
     19 passed, 0 failed, 0 advisory, 9 skipped     (on a real project; your numbers will differ)
 
-**Ten rows skipping is correct**, and each skip prints its reason. In plain terms: the
+**Nine rows skipping is correct**, and each skip prints its reason. In plain terms: the
 harness is telling you which of its rules have nothing to read yet. It is a checklist, not a
 scolding.
 
@@ -734,12 +734,13 @@ product deleted is not a blind spot a run still carries (`docs/LIMITS.md` #13/#3
 Measured on a fresh DEFAULT install (skills opt-in, W6 neutral-first), committed with no
 hand edit: **`19 passed, 0 failed, 0 advisory, 9 skipped`, exit 0.** The core procedure
 tier is vendored on every install (`.gob/skills/`), so `SK-01`, `SK-02` and `SK-04` RUN and
-pass on a fresh repo — the product no longer disables its own rows. Seven rows skip with a
+pass on a fresh repo — the product no longer disables its own rows. Nine rows skip with a
 reason: every ban self-selects by its `applies_when` — a GLOB (`BN-01`/`BN-02`/`BN-03`/`BN-05`
 match only `.ts`/`.tsx`/`.js`/`.jsx`, so with no such source each reports itself *not
 applicable*) — and `FM-01`/`FM-02`, which
 have no feature map yet (`feature_map:` ships empty on purpose: a fresh install must not be
-born RED — G1, `docs/LIMITS.md` #30). Thirty-five further rows are **not skipped but OFF** —
+born RED — G1, `docs/LIMITS.md` #30); and `A11Y-01`/`UI-01` (no tracked HTML / no tracked
+stylesheet yet). Thirty-five further rows are **not skipped but OFF** —
 they live in the library (`gob verify --library`), the rows that are not right for every repo.
 Every skip above is a *not yet*, not a pass.
 
@@ -857,13 +858,14 @@ A default install (core tier, no agent skills) is **green** — `19 passed, 0 fa
 9 skipped`, exit 0 — once
 `HANDOFF.md` names a commit that exists; before that edit the scaffold's `0000000` placeholder is
 the one expected red (`18 passed, 1 failed`). Both numbers are measured, not assumed
-(`docs/GUIDE.md`; step 2 of `docs/GUIDE.md`). Seven rows skip with a reason: `AG-01` has no approval record yet (a plain install writes
+(`docs/GUIDE.md`; step 2 of `docs/GUIDE.md`). Nine rows skip with a reason: `AG-01` has no approval record yet (a plain install writes
 none — `gob approve-agents "<reason>"` records the first, and `gob init --write` writes it for
 you); `SK-01`, `SK-02`
 and `SK-04` RUN (the core procedure tier is vendored under `.gob/skills/` on every install),
 plus the not-yet rows: `BN-01`/`BN-02`/`BN-03`/`BN-05` have no `.ts`/`.js` source for their
 `applies_when` glob and each reports itself *not applicable* — and `FM-01`/`FM-02`
-(no feature map yet). Thirty-five further rows are held in the **library** (`gob verify
+(no feature map yet); and `A11Y-01`/`UI-01` (no tracked HTML / no tracked stylesheet yet).
+Thirty-five further rows are held in the **library** (`gob verify
 --library`) — off by default, each with the line that turns it on. The round-shaped rows
 (`PG-*`) and the corpus rows (`RC-*`) are library rows now, so the first-step list is a list of
 work, not a list of FAILs.

@@ -84,7 +84,7 @@ check "  and no Hermes project tier was installed (it is still opt-in)" "$?"
 # curation wave of 2026-11-25 withdrew the four electron bans outright
 # (docs/AUDIT-2026-11-25-framework-agnostic.md).
 printf '%s' "$NS_OUT" | grep -q '19 passed, 0 failed, 0 advisory, 9 skipped'
-check "  and the numbers are pinned (V3-3 + GAP-2/3 + FIX 1 + AG-01's skip: core tier + GLOB bans, 19/0/0/7)" "$?"
+check "  and the numbers are pinned (V3-3 + GAP-2/3 + FIX 1 + AG-01's skip + A11Y-01's no HTML + UI-01's no stylesheet: core tier + GLOB bans, 19/0/0/9)" "$?"
 
 # ---- the part switch is still real: an explicit --opt-out skills turns the rows off ------------
 mkfix "$WORK/optout"
