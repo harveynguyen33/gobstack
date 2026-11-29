@@ -54,6 +54,16 @@ version recorded in a target's `.goblin/installed.json` and the source `VERSION`
   promotes them into catalogue.tsv by PR or edit. `--write` honours only the proposal's TICKED
   rows, through `gob extras install` itself — one allowlist, one code path.
 
+## 0.7.5 (metadata: the repository URL, and the census that could hide)
+
+- **`package.json` names the repo it ships from.** `repository.url` now points at
+  `harveynguyen33/gobstack`; the GitHub repo was renamed from `goblin-stack`, and the old value
+  only resolved through GitHub's redirect, so npm's repository link was pointing at a forwarder.
+- **The spelled skip census can no longer be dodged by case.** `tests/t-doc-sync.sh` matches the
+  count word case-insensitively and normalises it before the number lookup. A lowercase "nine rows
+  skip" mid-sentence in the guide sat outside the pin's reach — it could have drifted to a wrong
+  number with every test still green. Planting `ten rows skip` on that line now reds the control.
+
 ## 0.7.4 (rows: language, focus, and copy)
 
 Three rows, and the engine corners they exposed.

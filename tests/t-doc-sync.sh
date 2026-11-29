@@ -406,14 +406,15 @@ norm_text docs/GUIDE.md | grep -q 'init --write writes a repo-root .mcp.json as 
 check "the GUIDE names the automatic repo-root .mcp.json write" "$?"
 
 # ---- the spelled skip census tracks the matrix (A11Y-01/UI-01: skip pin 7 -> 9) ---------------
-# README, GUIDE (twice) and the bootstrap skill enumerate the rows that skip on a fresh
-# default install and spell the count as a word ("Nine rows skip..."). The pin moved 7 -> 9
+# README, GUIDE and the bootstrap skill enumerate the rows that skip on a fresh default install
+# and spell the count as a word ("Nine rows skip...", "nine rows skip..."). The pin moved 7 -> 9
 # when A11Y-01 and UI-01 joined the skip set (no tracked HTML / no tracked stylesheet yet)
 # and the words were left behind - a stale word survives every numeric pin because the pins
 # are greps, not comparisons. This control maps the spelled word to its number and requires
 # it to equal the skip pin of a live default install - the matrix's own skip count, measured
 # by running the engine on a throwaway repo, never typed here. The only literal is the word
-# table itself.
+# table itself. The match is case-insensitive and the word is normalised before the lookup, so
+# a lowercase "nine rows skip" mid-sentence is pinned too instead of hiding below the grep.
 skip_word_num() {
   case "$1" in
     Seven) echo 7 ;; Eight) echo 8 ;; Nine) echo 9 ;;
@@ -421,8 +422,10 @@ skip_word_num() {
     *) echo 0 ;;
   esac
 }
-SKIP_WORDS=$(grep -hoE '(Seven|Eight|Nine|Ten|Eleven|Twelve) rows skip' \
-  README.md docs/GUIDE.md skills/goblin-bootstrap/SKILL.md | sort -u)
+SKIP_WORDS=$(grep -hoiE '(seven|eight|nine|ten|eleven|twelve) rows skip' \
+  README.md docs/GUIDE.md skills/goblin-bootstrap/SKILL.md \
+  | awk '{ printf "%s%s rows skip\n", toupper(substr($1,1,1)), tolower(substr($1,2)) }' \
+  | sort -u)
 N_WORDS=$(printf '%s\n' "$SKIP_WORDS" | grep -c .)
 check "the spelled skip census is written one way across the docs (found $N_WORDS distinct words)" "$([ "$N_WORDS" -eq 1 ] && echo 0 || echo 1)"
 SKIP_NUM=$(skip_word_num "${SKIP_WORDS%% rows*}")
