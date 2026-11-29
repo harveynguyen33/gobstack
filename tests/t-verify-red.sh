@@ -3,14 +3,14 @@
 # own violation. A verifier that only ever prints GREEN is a failure, and this is the file that
 # proves it is not one. Run by tests/run-tests.sh.
 #
-# One control per target-scope row: 110 `expect_red` call sites and 42 `expect_green`
-# — 152 calls over all 63 of the rule set's target rows (the four source-scope rows
-# carry controls of their own in tests/run-tests.sh). Batch 2b-ii: 35 of those 63 rows are
+# One control per target-scope row: 113 `expect_red` call sites and 44 `expect_green`
+# — 157 calls over all 65 of the rule set's target rows (the four source-scope rows
+# carry controls of their own in tests/run-tests.sh). Batch 2b-ii: 37 of those 65 rows are
 # off-by-default (the LIBRARY, manifest/library.tsv); this file drives them by first enabling
 # them (enable_lib_row) exactly as a repo would, so no moved check loses its control. Measured at
-# this revision: 63 distinct ids against the matrix+library, 0 phantom ids and 0 target row left
+# this revision: 65 distinct ids against the matrix+library, 0 phantom ids and 0 target row left
 # The census is recomputed from this file by tests/t-doc-promises.sh;
-# README's census sentence must read `152 over 63 target rows`.
+# README's census sentence must read `157 over 65 target rows`.
 #
 # The rows whose check column is literally `advisory` carry a WIRE control: it replaces the row's
 # check with a command that fails and proves the row is wired into the runner, not that the rule
@@ -357,6 +357,28 @@ m_pf_01()  { sed -i -e 's/^perf\.metric:.*/perf.metric: client_js_bytes/' -e 's/
 m_pf_ceiling_match() { sed -i -e 's/^perf\.metric:.*/perf.metric: client_js_bytes/' -e "s/^perf\.baseline_commit:.*/perf.baseline_commit: $PRE_CHANGE/" -e 's/^perf\.baseline_value:.*/perf.baseline_value: 0/' -e 's/^perf\.measured:.*/perf.measured: 2026-01-01/' AGENTS.md; }
 m_pf_ceiling_raise() { m_pf_ceiling_match; sed -i 's/^ratchet\.ceiling:.*/ratchet.ceiling: 100000/' AGENTS.md; }
 
+# ---- the 2026-11-29 library rows: DP-02 (override resolved, not declared), PF-02 (re-measured) --
+# DP-02's tree is HAND-BUILT on disk (a literal node_modules/ directory): `npm ls
+# <pkg> --all --workspaces=false --json` only walks what is on disk and never installs, so the
+# controls carry no network dependency. The floor says ^6.1.5; the dishonest tree resolves
+# 6.0.10 under tailwindcss, the honest one 6.1.6. restore_all removes package.json but not
+# node_modules, so the DP-02 controls restore through dp_restore.
+m_dp_02_floor() {
+  printf '{"name":"fixture","version":"1.0.0","overrides":{"postcss-selector-parser":"^6.1.5"}}\n' > package.json
+  mkdir -p node_modules/tailwindcss/node_modules/postcss-selector-parser
+  printf '{"name":"tailwindcss","version":"3.4.0","main":"index.js"}\n' > node_modules/tailwindcss/package.json
+  printf '{"name":"postcss-selector-parser","version":"6.0.10","main":"index.js"}\n' > node_modules/tailwindcss/node_modules/postcss-selector-parser/package.json
+}
+m_dp_02_honest()  { m_dp_02_floor; printf '{"name":"postcss-selector-parser","version":"6.1.6","main":"index.js"}\n' > node_modules/tailwindcss/node_modules/postcss-selector-parser/package.json; }
+dp_restore()      { rm -rf node_modules; restore_all; }
+# PF-02 re-runs the command the repo declares: one `echo` is the whole measurement, so the
+# mutations are the three honest failures — a sample outside baseline + tolerance, a command
+# that prints no number, and a perf.cmd with nothing declared.
+m_pf_02_over()    { sed -i -e 's/^perf\.cmd:.*/perf.cmd: echo 999999/' -e 's/^perf\.baseline_value:.*/perf.baseline_value: 1/' AGENTS.md; }
+m_pf_02_inside()  { sed -i -e 's/^perf\.cmd:.*/perf.cmd: echo 1/' -e 's/^perf\.baseline_value:.*/perf.baseline_value: 1/' AGENTS.md; }
+m_pf_02_nonum()   { sed -i -e 's/^perf\.cmd:.*/perf.cmd: echo hello/' -e 's/^perf\.baseline_value:.*/perf.baseline_value: 1/' AGENTS.md; }
+m_pf_02_nocmd()   { sed -i 's/^perf\.cmd:.*/perf.cmd:/' AGENTS.md; }
+
 # ---- the ban list (G5): BN-00..BN-03, BN-05 ------------------------------------------------
 # Every mutation is the exact move a ban forbids. The bans are TEXT probes (no npm, no AST), so
 # the violation is a real line of source the probe reads - not a mocked tool.
@@ -579,6 +601,12 @@ expect_red "a manifest with no lockfile"           SC-06 1 m_sc_06
 expect_red "a perf baseline naming no real commit" PF-01 1 m_pf_01
 expect_green "G8-6b: the ceiling matches the recorded baseline"        PF-01 m_pf_ceiling_match
 expect_red   "G8-6b: the ceiling raised by hand, the baseline untouched" PF-01 1 m_pf_ceiling_raise
+expect_red   "an override floor the resolved tree does not satisfy" DP-02 1 m_dp_02_floor "" dp_restore
+expect_green "the resolved tree satisfying the declared override floor" DP-02 m_dp_02_honest "" dp_restore
+expect_red   "a re-measured sample above baseline + tolerance"      PF-02 1 m_pf_02_over
+expect_green "a re-measured sample inside baseline + tolerance"     PF-02 m_pf_02_inside
+expect_red   "a declared perf command that prints no number"        PF-02 1 m_pf_02_nonum
+expect_skip  "no perf.cmd declared - nothing to re-measure"         PF-02 m_pf_02_nocmd
 
 # ---- G5: the ban list is a gate, not a wish - one control per row -----------------------------
 expect_red   "the ban table loses a row the matrix still names" BN-00 1 m_bn_00_orphan

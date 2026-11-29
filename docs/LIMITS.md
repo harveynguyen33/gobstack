@@ -701,6 +701,23 @@ the Node the gates ran under.
     row catches removal, not a poor replacement, and Tailwind/inline utility classes are
     invisible to it. The generated trees (`node_modules`, `dist`, `build`, `out`, `.next`,
     `coverage`) are excluded, so a stylesheet that lives only there is never seen.
+73. **`DP-02` — the override resolves (added 2026-11-29).** A `package.json` `overrides`/
+    `resolutions` entry carrying a version floor is certified against the tree that actually
+    resolves: `npm ls <pkg> --all --workspaces=false --json` must show every hit satisfying the
+    floor (`sort -V`), each printed as `pkg@version (under ...)`, and a resolver that cannot run
+    is a FAIL of the row, never a pass. The row cannot see the tree outside the listing: a
+    duplicate hidden behind a peer resolution or living in another workspace root sits outside
+    the listing and is never asked about — the resolver sees exactly the tree it is given, no
+    more. A floor pinned to a tag/alias ref (and `workspace:*`) contributes no concrete minimum
+    and is skipped as unmeasurable rather than guessed.
+74. **`PF-02` — the baseline is re-measured (added 2026-11-29).** A performance baseline is
+    certified by re-running the command the repo declares (`perf.cmd`, under `timeout 300` in
+    the repo root): the first integer it prints is the measurement, and it must stay inside
+    `perf.baseline_value` plus `perf.tolerance` (default 10, integer percent). The row cannot
+    see more than one sample: one measurement is one sample — a lucky run, a warm cache or an
+    idle machine passes where a median over ten runs would not. The tolerance is the row's whole
+    honesty: there is no dispersion check, no outlier rejection and no host normalisation behind
+    it, so a baseline recorded on a faster machine can only be caught if the tolerance is small.
 
 ---
 

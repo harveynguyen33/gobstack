@@ -2072,6 +2072,168 @@ EOF
   [ "$bad" -eq 0 ]
 }
 
+# ---- DP-02 (CURATION-2026-11-29, library row, OFF by default) -------------------------------
+# DP-02 — a declared floor is proven by what resolves, not by what was written. The only
+# witness that can see the tree a floor applies to is the resolver, so the row asks it
+# (`npm ls <pkg> --all --workspaces=false --json`) and compares every hit against the floor
+# with `sort -V`, printing each hit as `pkg@version (under ...)`. A resolver that cannot run
+# is a FAIL of the row, never a pass: an uncertified floor is exactly the failure the row
+# exists to catch. Limit: it certifies the hits the listing carries — a duplicate hidden
+# behind a peer resolution or outside this workspace root sits outside the listing.
+
+# _dp_floor_min <raw value> — the lowest concrete version a floor range demands: the first
+# version-shaped token with the range decoration (^ ~ > >= =) stripped and a trailing .x/.*
+# cut. Empty when the value names no version at all (`$ref`, `workspace:*`, `true`).
+_dp_floor_min() {
+  printf '%s' "$1" | tr ' ' '\n' \
+    | grep -E '^[~^>=]*[0-9]+(\.[0-9]+)*(|-|\.)?(x|X|\*)?$' | head -n 1 \
+    | sed -e 's/^[~^>=]*//' -e 's/\.\(x\|X\|\*\)$//'
+}
+
+# _dp_floors <package.json> — pkg<TAB>parent<TAB>rawvalue lines for every entry in the
+# `overrides`/`resolutions` objects whose value is a string (parent is `-` when the floor is
+# unscoped; a real field must never be empty or `read` would collapse the delimiter). A nested
+# object entry (npm's scoped-override form) contributes its "." value as the parent's own floor
+# and every other key as a floor scoped under that parent; a resolutions key `parent/dep` is
+# scoped the same way (the shell splits it). Scalar values are skipped here; the floor check
+# drops the rest.
+_dp_floors() {
+  tr -d '\n\r\t' < "$1" | awk '
+    function obj_at(s, start,   i, d, c) {
+      d = 0
+      for (i = start; i <= length(s); i++) {
+        c = substr(s, i, 1)
+        if (c == "{") d++
+        else if (c == "}") { d--; if (d == 0) return substr(s, start, i - start + 1) }
+      }
+      return ""
+    }
+    function scan(o, parent,   pos, m, key, after, vstart, vend, ab, subo, nc) {
+      pos = 1
+      while (match(substr(o, pos), /"[^"]+"[[:space:]]*:/)) {
+        m = substr(o, pos + RSTART, RLENGTH)
+        key = m; sub(/^[[:space:]]*"/, "", key); sub(/"[[:space:]]*:.*$/, "", key)
+        after = pos + RSTART + RLENGTH - 1
+        rest = substr(o, after)
+        sub(/^[[:space:]]*/, "", rest)
+        if (substr(rest, 1, 1) == "{") {
+          ab = after
+          while (ab <= length(o) && substr(o, ab, 1) != "{") ab++
+          subo = obj_at(o, ab)
+          scan(substr(subo, 2, length(subo) - 2), key)
+          pos = ab + length(subo)
+        } else if (substr(rest, 1, 1) == "\"") {
+          vstart = after
+          while (vstart <= length(o) && substr(o, vstart, 1) != "\"") vstart++
+          vend = vstart + 1
+          while (vend <= length(o) && substr(o, vend, 1) != "\"") vend++
+          printf "%s\t%s\t%s\n", key, (parent == "" ? "-" : parent), substr(o, vstart + 1, vend - vstart - 1)
+          pos = vend
+        } else {
+          nc = index(substr(o, after), ",")
+          if (nc == 0) { pos = length(o) + 1 } else { pos = after + nc }
+        }
+      }
+    }
+    BEGIN { nb = split("overrides resolutions", blocks, " ") }
+    {
+      s = $0
+      for (bi = 1; bi <= nb; bi++) {
+        key = blocks[bi]
+        kp = index(s, "\"" key "\"")
+        if (kp == 0) continue
+        op = index(substr(s, kp), "{")
+        if (op == 0) continue
+        obj = obj_at(s, kp + op - 1)
+        if (obj == "") continue
+        scan(substr(obj, 2, length(obj) - 2), "")
+      }
+    }'
+}
+
+# _dp_hits <pkg> — pkg<TAB>version<TAB>chain lines for every hit of pkg in `npm ls --json`
+# output on stdin. Structural `dependencies` layers are dropped from the chain, so a hit
+# prints as `under tailwindcss` and a workspace-root hit prints `under <root>`.
+_dp_hits() {
+  awk -v want="$1" '
+    {
+      line = $0
+      opens = gsub(/\{/, "{", line)
+      closes = gsub(/\}/, "}", line)
+      depth += opens
+      if (opens > 0 && match(line, /^ *"[^"]+"[[:space:]]*:[[:space:]]*\{/)) {
+        key = line; sub(/^ *"/, "", key); sub(/".*$/, "", key)
+        stack[depth] = key
+      } else if (opens > 0) {
+        stack[depth] = ""
+      }
+      if (depth >= 2 && stack[depth] == want && match(line, /"version"[[:space:]]*:[[:space:]]*"[^"]+"/)) {
+        v = substr(line, RSTART, RLENGTH)
+        sub(/.*:[[:space:]]*"/, "", v); sub(/"$/, "", v)
+        chain = ""
+        for (i = 1; i < depth; i++) if (stack[i] != "" && stack[i] != "dependencies") chain = (chain == "" ? stack[i] : chain " > " stack[i])
+        printf "%s\t%s\t%s\n", want, v, (chain == "" ? "<root>" : chain)
+      }
+      depth -= closes
+    }'
+}
+
+check_dp_02() {
+  # The overrides row: what was WRITTEN in package.json must be what RESOLVES at every hit.
+  [ -f "$ROOT/package.json" ] || { printf 'no package.json - there is no override to certify\n'; return 3; }
+  local floors="" pkg parent raw fmin rc out hits lowest nfloor=0 bad=0
+  floors=$(_dp_floors "$ROOT/package.json")
+  [ -n "$floors" ] || { printf 'no declared floor: package.json carries no overrides/resolutions entry with a version floor\n'; return 3; }
+  while IFS="$(printf '\t')" read -r pkg parent raw; do
+    [ -n "$pkg" ] || continue
+    [ "$parent" = "-" ] && parent=""
+    case "$pkg" in
+      .) # npm's scoped-override form {"parent": {"." : "^x"}} — the parent's own floor;
+         # unscoped so every resolved hit of the parent itself is certified
+         [ -n "$parent" ] || continue
+         pkg="$parent"; parent="" ;;
+      */*) parent="${pkg%%/*}"; pkg="${pkg#*/}" ;;
+    esac
+    fmin=$(_dp_floor_min "$raw")
+    [ -n "$fmin" ] || continue
+    nfloor=$((nfloor + 1))
+    out=$( cd "$ROOT" && npm ls "$pkg" --all --workspaces=false --json 2>/dev/null )
+    rc=$?
+    if ! printf '%s' "$out" | grep -q '^{'; then
+      printf 'the resolver could not certify %s: `npm ls %s --all --workspaces=false --json` produced no JSON tree (rc %s)\n' "$pkg" "$pkg" "$rc"
+      bad=1; continue
+    fi
+    hits=$(_dp_hits "$pkg" <<<"$out" | awk ' !seen[$0]++ ')
+    if [ -z "$hits" ]; then
+      if [ "$rc" -ne 0 ]; then
+        printf 'the resolver could not certify %s: the tree it reports is not intact (rc %s, no %s hit) - see `npm ls %s --all --workspaces=false --json`\n' "$pkg" "$rc" "$pkg" "$pkg"
+        bad=1; continue
+      fi
+      printf '%s has no hit in the resolved tree (floor %s) - nothing violates it\n' "$pkg" "$raw"
+      continue
+    fi
+    while IFS="$(printf '\t')" read -r _hpkg hver chain; do
+      # a scoped floor certifies only the hits under its parent; an unscoped floor every hit
+      if [ -n "$parent" ] && [ "$chain" != "<root>" ] \
+         && ! printf '%s' "$chain" | grep -q -- "$parent" \
+         && [ "$_hpkg" != "$parent" ]; then
+        continue
+      fi
+      lowest=$(printf '%s\n' "$fmin" "$hver" | sort -V | head -n 1)
+      if [ "$lowest" = "$fmin" ]; then
+        printf '%s@%s (under %s) satisfies the floor %s\n' "$pkg" "$hver" "$chain" "$raw"
+      else
+        printf '%s@%s (under %s) is below the declared floor %s (lowest demanded: %s) - shown by `npm ls %s --all --workspaces=false --json`\n' "$pkg" "$hver" "$chain" "$raw" "$fmin" "$pkg"
+        bad=1
+      fi
+    done <<<"$hits"
+  done <<<"$floors"
+  [ "$nfloor" -gt 0 ] || { printf 'no declared floor: package.json carries no overrides/resolutions entry with a version floor\n'; return 3; }
+  [ "$bad" -eq 0 ] || return 1
+  printf '%d declared floor(s) certified against the resolved tree\n' "$nfloor"
+  return 0
+}
+
 check_sc_06() {
   [ -f "$ROOT/package.json" ] || { printf 'no package.json - there is no dependency manifest to lock\n'; return 3; }
   local f found=""
@@ -2241,6 +2403,38 @@ sk_proc_skip() {
 # nothing, exactly the shape §2.5 exists to kill).
 sk01_cell() {
   n=0; for f in .gob/skills/*/SKILL.md .hermes/skills/*/SKILL.md; do [ -e "$f" ] || continue; n=$((n+1)); head -n 1 "$f" | grep -qx -- '---' || exit 1; awk 'NR==1{next} /^---/{exit} /^name:/{a=1} /^description:/{b=1} END{exit !(a&&b)}' "$f" || exit 1; done; [ "$n" -gt 0 ] || { echo "no installed skill found"; exit 1; }; exit 0
+}
+
+# ---- PF-02 (CURATION-2026-11-29, library row, OFF by default) -------------------------------
+# PF-02 — the baseline is a NUMBER somebody measured, so the row re-measures: it runs the
+# declared `perf.cmd` inside the repo under `timeout 300`, reads the first integer of its
+# output as the sample, and passes only while the sample stays inside baseline + tolerance
+# (`perf.tolerance`, default 10, integer percent). One measurement is one sample and the
+# tolerance is the row's whole honesty — a command that prints no number FAILs the row,
+# never passes as unknown.
+check_pf_02() {
+  local tol val ceiling
+  [ -n "$PERF_CMD" ] || { printf 'no perf.cmd declared - there is no command to re-measure (that half is missing)\n'; return 3; }
+  [ -n "$PERF_BASELINE_VALUE" ] || {
+    printf 'no perf.baseline_value recorded (that half is missing): run `%s`, take the number it prints, write it as the baseline\n' "$PERF_CMD"
+    return 3
+  }
+  case "$PERF_BASELINE_VALUE" in ''|*[!0-9]*) printf 'perf.baseline_value is not a number: %s\n' "${PERF_BASELINE_VALUE:-<empty>}"; return 1 ;; esac
+  tol=$(g_agents_read "$CONFIG" perf.tolerance)
+  [ -n "$tol" ] || tol=10
+  case "$tol" in ''|*[!0-9]*) printf 'perf.tolerance is not an integer percent: %s\n' "$tol"; return 1 ;; esac
+  val=$( cd "$ROOT" && timeout 300 bash -c "$PERF_CMD" 2>/dev/null | grep -Eo '[0-9]+' | head -n 1 )
+  if [ -z "$val" ]; then
+    printf 'the declared command printed no number (%s under timeout 300) - unknown is not a pass\n' "$PERF_CMD"
+    return 1
+  fi
+  ceiling=$(( PERF_BASELINE_VALUE * (100 + tol) / 100 ))
+  if [ "$val" -gt "$ceiling" ]; then
+    printf 'measured %s is above baseline %s + tolerance %s%% (ceiling %s) - shown by `%s`\n' "$val" "$PERF_BASELINE_VALUE" "$tol" "$ceiling" "$PERF_CMD"
+    return 1
+  fi
+  printf '%s measured %s, inside baseline %s + tolerance %s%% (ceiling %s)\n' "${PERF_METRIC:-metric}" "$val" "$PERF_BASELINE_VALUE" "$tol" "$ceiling"
+  return 0
 }
 
 check_sk_01() {

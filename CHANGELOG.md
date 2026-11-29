@@ -37,6 +37,23 @@ version recorded in a target's `.goblin/installed.json` and the source `VERSION`
   bare id with no check cell. `tests/t-extend.sh` proves the loop end to end through the real file:
   a library row off, then on and green, then red under its violation with its remedy, then refused
   when miswritten, then off again.
+- **`DP-02` (library row, off by default): an override resolves, it is not just declared.** The
+  `package.json` `overrides`/`resolutions` floor is certified against the tree that actually
+  installs: `npm ls <pkg> --all --workspaces=false --json` must show every hit satisfying the
+  floor (`sort -V`), each printed as `pkg@version (under ...)`, a resolver that cannot run is a
+  FAIL of the row (never a pass), and the RED names the package, the floor, every offending
+  version and the exact command that shows it. A repo opts in through
+  `.gob/manifest/enforcement.local.tsv`; `goblin-verify --only DP-02` SKIPs when there is no
+  `package.json` or no declared floor. What the resolver cannot see is docs/LIMITS.md #73
+  (`ecosystem:node`).
+- **`PF-02` (library row, off by default): a performance baseline is re-measured, not trusted.**
+  `perf.cmd` is re-run in the repo root under `timeout 300`; the first integer it prints is the
+  measurement and it must stay inside `perf.baseline_value` plus `perf.tolerance` (default 10,
+  integer percent) — PASS prints metric, value, baseline and tolerance, RED names both numbers,
+  a command that prints no number FAILs (`unknown` is never treated as fine), and an empty
+  `perf.cmd` or `perf.baseline_value` SKIPs naming the missing half. A repo opts in through
+  `.gob/manifest/enforcement.local.tsv`. One measurement is one sample and the tolerance is the
+  row's whole honesty — docs/LIMITS.md #74.
 
 ## Unreleased (feat/extras-catalogue)
 
