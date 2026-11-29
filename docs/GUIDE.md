@@ -160,7 +160,7 @@ You will see one line per rule. The shape:
 
 and a summary line at the bottom:
 
-    18 passed, 1 failed, 0 advisory, 7 skipped     # the HP-05 placeholder, before you name a real commit
+    18 passed, 1 failed, 0 advisory, 8 skipped     # the HP-05 placeholder, before you name a real commit
 
 ### How to read that output
 
@@ -202,9 +202,9 @@ section.
 
 | Step | Command | Verify prints | The FAILs |
 |---|---|---|---|
-| 1. the install ran | `gob init --write ... --yes` | `25 passed, 0 failed, 0 advisory, 1 skipped` | none — the installer fills `HANDOFF.md`'s HEAD from the seed commit, and the uncommitted-install / untracked-SPEC reds (`CM-03`, `SP-02`) are now library rows, off by default |
-| 2. the first commit | `git add -A && git commit` | `25 passed, 0 failed, 0 advisory, 1 skipped` | none — green |
-| 3. name a real HEAD — and **commit that too** | edit `HANDOFF.md`, then `git add -A && git commit` | `25 passed, 0 failed, 0 advisory, 1 skipped` | none — `CM-03` is a library row, so a dirty tree no longer re-reds by default |
+| 1. the install ran | `gob init --write ... --yes` | `25 passed, 0 failed, 0 advisory, 2 skipped` | none — the installer fills `HANDOFF.md`'s HEAD from the seed commit, and the uncommitted-install / untracked-SPEC reds (`CM-03`, `SP-02`) are now library rows, off by default |
+| 2. the first commit | `git add -A && git commit` | `25 passed, 0 failed, 0 advisory, 2 skipped` | none — green |
+| 3. name a real HEAD — and **commit that too** | edit `HANDOFF.md`, then `git add -A && git commit` | `25 passed, 0 failed, 0 advisory, 2 skipped` | none — `CM-03` is a library row, so a dirty tree no longer re-reds by default |
 
 One of those deserves its name spelled out:
 
@@ -417,14 +417,14 @@ A default install lands on a specific shape. The first red is
 the scaffold teaching on purpose — `HP-05`, the `0000000` placeholder in `HANDOFF.md` (§4). The
 walk in §4 measured, step by step:
 
-    18 passed, 1 failed, 0 advisory, 7 skipped     # straight after the install (the HP-05 placeholder)
-    19 passed, 0 failed, 0 advisory, 7 skipped     # name a real commit in HANDOFF.md, commit, and it is green
+    18 passed, 1 failed, 0 advisory, 8 skipped     # straight after the install (the HP-05 placeholder)
+    19 passed, 0 failed, 0 advisory, 8 skipped     # name a real commit in HANDOFF.md, commit, and it is green
 
 (On the older `gob init` walk the uncommitted-install and untracked-SPEC reds — `CM-03`, `SP-02`
 — were the first two FAILs; both are library rows now, off by default.) Name a real commit in
 `HANDOFF.md`, commit, and give the gate lines real commands (§5), and it is green:
 
-    19 passed, 0 failed, 0 advisory, 7 skipped     (on a real project; your numbers will differ)
+    19 passed, 0 failed, 0 advisory, 8 skipped     (on a real project; your numbers will differ)
 
 **Ten rows skipping is correct**, and each skip prints its reason. In plain terms: the
 harness is telling you which of its rules have nothing to read yet. It is a checklist, not a
@@ -708,7 +708,7 @@ Output is one line per executed row, in manifest order, plus a summary line at t
 
 Those three lines are one row of each marking a default run can show (no row of the shipped
 matrix is advisory — the advisory rows live in the library). The summary line of a green default
-run is `19 passed, 0 failed, 0 advisory, 7 skipped` (the first skip is `AG-01` — a plain `goblin-install` writes no approval record; `gob init --write` writes the first one).
+run is `19 passed, 0 failed, 0 advisory, 8 skipped` (the first skip is `AG-01` — a plain `goblin-install` writes no approval record; `gob init --write` writes the first one).
 
 **Exit codes:** `0` every executed check passed (advisories and skips do not fail the run) ·
 `1` at least one check FAILED · `2` verify could not run (not installed, a missing dependency,
@@ -732,7 +732,7 @@ product deleted is not a blind spot a run still carries (`docs/LIMITS.md` #13/#3
 #### A fresh install verifies green
 
 Measured on a fresh DEFAULT install (skills opt-in, W6 neutral-first), committed with no
-hand edit: **`19 passed, 0 failed, 0 advisory, 7 skipped`, exit 0.** The core procedure
+hand edit: **`19 passed, 0 failed, 0 advisory, 8 skipped`, exit 0.** The core procedure
 tier is vendored on every install (`.gob/skills/`), so `SK-01`, `SK-02` and `SK-04` RUN and
 pass on a fresh repo — the product no longer disables its own rows. Seven rows skip with a
 reason: every ban self-selects by its `applies_when` — a GLOB (`BN-01`/`BN-02`/`BN-03`/`BN-05`
@@ -755,7 +755,7 @@ verifier is reporting FAILs.
   the part's rows as `SKIP (opt-out)` in the summary, so the opt-out is **visible rather than
   absent**. The same mechanism is what makes a part's off state real.
 - **The opt-out numbers are pinned (V3-3).** A default install with the core tier vendored
-  verifies `19 passed, 0 failed, 0 advisory, 7 skipped`, exit 0, and
+  verifies `19 passed, 0 failed, 0 advisory, 8 skipped`, exit 0, and
   `tests/t-install-off-switch.sh` asserts that line: a silent drift in the opt-out path is caught
   rather than left as a number nobody wrote down (the `--skills no` count moved from `37/0/9/11`
   at v0.2 as the ban and feature-map rows landed; in v3 the model/role/loop and CI rows are cut,
@@ -854,7 +854,7 @@ Then, in order:
     .gob/bin/goblin-verify            # 19 passed, 0 failed - the uncommitted-install red (CM-03) is a library row now
 
 A default install (core tier, no agent skills) is **green** — `19 passed, 0 failed, 0 advisory,
-7 skipped`, exit 0 — once
+8 skipped`, exit 0 — once
 `HANDOFF.md` names a commit that exists; before that edit the scaffold's `0000000` placeholder is
 the one expected red (`18 passed, 1 failed`). Both numbers are measured, not assumed
 (`docs/GUIDE.md`; step 2 of `docs/GUIDE.md`). Seven rows skip with a reason: `AG-01` has no approval record yet (a plain install writes
@@ -906,7 +906,7 @@ The remedy is a reconciliation. The project's file stays the file of record; not
        git add -A && git commit
        .gob/bin/goblin-verify        # HP-02, HP-03, HP-05 go green
 
-   Success is the full green path (`19 passed, 0 failed, 0 advisory, 7 skipped`, exit 0)
+   Success is the full green path (`19 passed, 0 failed, 0 advisory, 8 skipped`, exit 0)
    with `git status --short` empty.
 
 The edit is additive and small — measured on the model repo (§1's exemplar, 2450 lines): three
@@ -951,7 +951,7 @@ closed and now ENFORCED (`IN-03`'s third clause, Z1-5): `script`, `lint`, `gate`
 plus `test` for a source-scope row, whose check is a script under `tests/` run by
 `tests/run-tests.sh`.
 
-Measured shape of this table: **30 rows** - 26 target, 4 source; advisory 0, gate 4, lint 14, script 9, test 3 (the on-by-default matrix, `.gob/manifest/enforcement.tsv`). The **library** (`library.tsv`) holds a further **35 rows**, all `scope:target`, off by default. The table below renders the **full 65-rule set** (matrix + library) so a reader sees the whole contract; the 35 library rows are the ones `gob verify --library` names.
+Measured shape of this table: **31 rows** - 27 target, 4 source; advisory 0, gate 4, lint 14, script 10, test 3 (the on-by-default matrix, `.gob/manifest/enforcement.tsv`). The **library** (`library.tsv`) holds a further **35 rows**, all `scope:target`, off by default. The table below renders the **full 66-rule set** (matrix + library) so a reader sees the whole contract; the 35 library rows are the ones `gob verify --library` names.
 
 ### The rows
 
@@ -1017,6 +1017,7 @@ Measured shape of this table: **30 rows** - 26 target, 4 source; advisory 0, gat
 | `RC-04` | target | lint | The acquisition record exists, and the manifest names the target and its source. | goblin-verify --only RC-04 | The header block must name a target slug + version, a source store, and a checksum (md5 or sha256 hex); the manifest must hold a `*.apk` row, the header's named apk must be that row, and a 64-hex token in the header, if present, must equal the row's sha256 (a header carrying only the md5 passes - the comparison is conditional in the engine). Weakest of the four: it proves a record EXISTS, not that the number came from the store (`HP-03`'s defect). It is the first to cut if the matrix gets heavy. |
 | `EX-01` | target | advisory | A fragment that carries its own style block anchors every rule to that fragment's own identity; two instances on one page must not share a selector. | fragment emitters, read by a human | A generated fragment's <style> is a document-wide stylesheet: N instances collide on bare element and class selectors, and the failure is silent and per-instance (one instance's hover rule wins over another's). Not yet an engine check because the engine cannot see the emitter's output - it would have to build the thing first. Fragments assembled at runtime from a string the repo never writes stay outside any check. |
 | `CW-01` | target | advisory | Public-facing copy avoids the generic-AI-output failures: no fabricated proof, no decorative status claims, no uniform sentence rhythm, no sentence that restates the thing it names; quotations, titles, proper names and era-bound references are left alone. | copy prose, read by a human | Nothing machine-checks copy - a checker that greps for em dashes or "AI words" produces false REDs on legitimate prose (a quotation, a title, a dry sentence). The reading standard is the anti-slop What-NOT-to-flag list: clean grammar, mixed registers, dry prose, a single transition word and curly quotes are not evidence of a machine. Provenance: miqdadbadjuber/anti-slop (MIT); the pack is not vendored, the row points at the practice. |
+| `A11Y-01` | target | script | Every shipped HTML document declares its language with a non-empty lang attribute on the html element. | goblin-verify --only A11Y-01 | A text probe over the tracked bytes (node_modules, dist, build, out, .next, coverage excluded): zero tracked HTML files skips with `no tracked HTML document — nothing declares a language`, and a file with no `<html` tag is counted not-a-document, never passed. A lang the bundler injects into a built file, a language declared on a wrapper element instead of <html>, and a missing lang on a JS-rendered shell are invisible to it (docs/LIMITS.md #71). |
 | `PR-01` | source | test | The installer never writes outside its target. | tests/run-tests.sh | — |
 | `PR-02` | source | test | A second install is a no-op, and an upgrade reports created/updated/unchanged. | tests/run-tests.sh | — |
 | `PR-03` | source | test | Every target-scope check goes RED under its own violation. | tests/run-tests.sh | — (the negative control the verifier re-runs) |
@@ -1024,7 +1025,7 @@ Measured shape of this table: **30 rows** - 26 target, 4 source; advisory 0, gat
 
 ### Advisory rows, named
 
-0 of the 26 rows are labelled `advisory`. 0 of them carry no executable check at all — the five
+0 of the 27 rows are labelled `advisory`. 0 of them carry no executable check at all — the five
 advisory rows (`HP-04`, `HS-03`, `CM-02`, `DOC-01`, `DOC-02`) all moved to the library
 (`gob verify --library`), so a default run carries no prose row (they are prose the matrix
 refuses to pretend about).

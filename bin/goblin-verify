@@ -2792,6 +2792,70 @@ rc_hdr_field() {
   '
 }
 
+# ---- A11Y-01: the accessibility row (2026-11-29) --------------------------------
+# It is a TEXT probe over the tracked tree. House rules from the engine bug-classes:
+# it never quantifies over an empty set (zero tracked files -> SKIP exit 3 with a reason,
+# never a green count over nothing), a file that cannot be parsed as the artifact is
+# counted "not a document" rather than passed by implication, and the verdict line
+# always states how many files were inspected so a reader can see the set was non-empty.
+
+# g_html_lang <file> — the <html> tag's language state, one line:
+#   NODOC           no `<html` tag anywhere in the file -> not an HTML document
+#   NOLANG<TAB>line an `<html` tag exists but carries no non-empty lang attribute
+#   LANG<TAB>line<TAB>value
+# Case-insensitive tag match; `xml:lang` is stripped before the search so it can never
+# read as `lang` (the rule names the html element's lang attribute, not its XML twin).
+g_html_lang() {
+  awk '
+    !found && tolower($0) ~ /<html/ { found = 1; ln = NR; tag = tolower($0) }
+    END {
+      if (!found) { print "NODOC"; exit }
+      gsub(/xml:lang[ \t]*=[ \t]*("[^"]*"|[^ \t>]+)/, "", tag)
+      if (match(tag, /(^|[ \t])lang[ \t]*=[ \t]*("[^"]*"|[^ \t>]+)/)) {
+        v = substr(tag, RSTART, RLENGTH)
+        sub(/^.*lang[ \t]*=[ \t]*/, "", v)
+        print "LANG\t" ln "\t" v
+        exit
+      }
+      print "NOLANG\t" ln
+    }
+  ' "$1"
+}
+
+check_a11y_01() {
+  local files f n=0 ndoc=0 nodoc=0 bad=0 tagline kind ln v
+  files=$( cd "$ROOT" && git ls-files '*.html' '*.htm' 2>/dev/null \
+           | grep -vE '(^|/)(node_modules|dist|build|out|\.next|coverage)/' || true )
+  if [ -z "$files" ]; then
+    printf 'no tracked HTML document — nothing declares a language\n'
+    return 3
+  fi
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    n=$((n + 1))
+    tagline=$(g_html_lang "$ROOT/$f")
+    kind=${tagline%%$'\t'*}
+    if [ "$kind" = "NODOC" ]; then nodoc=$((nodoc + 1)); continue; fi
+    ndoc=$((ndoc + 1))
+    ln=$(printf '%s' "$tagline" | cut -f2)
+    v=$(printf '%s' "$tagline" | cut -f3)
+    v=$(printf '%s' "$v" | sed -e 's/^["'\'']//' -e 's/["'\'']$//')
+    if [ -z "$v" ]; then
+      bad=1
+      printf '%s:%s — no non-empty lang attribute on the <html> element\n' "$f" "$ln"
+    fi
+  done <<EOF
+$files
+EOF
+  if [ "$ndoc" -eq 0 ]; then
+    printf '%d tracked HTML file(s) inspected, none is a document (no <html> tag) — nothing declares a language\n' "$n"
+    return 3
+  fi
+  printf '%d tracked HTML file(s) inspected: %d document(s), %d not a document (no <html> tag)\n' "$n" "$ndoc" "$nodoc"
+  [ "$bad" -eq 0 ] || return 1
+  printf 'every HTML document declares its language\n'
+  return 0
+}
 # ---- the day-one framing (review 1, scope 3) ----------------------------------
 # One shape is an undeserved red for a person who just cloned a repo: the repo looks freshly
 # cloned (.gob committed, but fewer than 3 commits) -> one banner line after the verdict.

@@ -391,20 +391,22 @@ check "  and the 'carry no executable check' count equals the table's literal-ad
 # number of the matrix's target rows that carry one. Both are read, never typed.
 VERIFY_SH="$SRC/tests/t-verify-red.sh"
 c_sites=$(grep -vE '^[[:space:]]*#' "$VERIFY_SH" \
-          | grep -oE '\bexpect_(red|green)[[:space:]]+"[^"]*"[[:space:]]+[A-Z]{2,3}-[0-9]{2}')
+          | grep -oE '\bexpect_(red|green)[[:space:]]+"[^"]*"[[:space:]]+[A-Z][A-Z0-9]{1,6}-[0-9]{2}')
 c_red=$(printf '%s\n' "$c_sites" | grep -c expect_red)
 c_green=$(printf '%s\n' "$c_sites" | grep -c expect_green)
 c_calls=$(( c_red + c_green ))
-c_ids=$(printf '%s\n' "$c_sites" | grep -oE '[A-Z]{2,3}-[0-9]{2}$' | sort -u)
+c_ids=$(printf '%s\n' "$c_sites" | grep -oE '[A-Z][A-Z0-9]{1,6}-[0-9]{2}$' | sort -u)
 c_nids=$(printf '%s\n' "$c_ids" | grep -c .)
 # batch 2b-ii: a control id is legitimate if it names a row of the shipped MATRIX or a row of the
 # shipped LIBRARY (the moved rows keep their controls). 'every target row carries a control' now
-# spans both files: the 26 on-by-default target rows AND the 35 library rows.
+# spans both files: the 27 on-by-default target rows AND the 35 library rows. The id pattern is
+# widened past `[A-Z]{2,3}` because A11Y-01 carries digits inside the prefix — under the old
+# pattern the census could not see the row at all and would count a real row into nothing.
 c_phantom=$(comm -23 <(printf '%s\n' "$c_ids") \
-              <({ awk -F'\t' 'NR>1 && NF>1 {print $1}' "$ENF_SRC"; awk -F'\t' 'NR>1 && NF>1 {print $1}' "$LIB_SRC"; } | grep -oE '[A-Z]{2,3}-[0-9]{2}' | sort -u) \
+              <({ awk -F'\t' 'NR>1 && NF>1 {print $1}' "$ENF_SRC"; awk -F'\t' 'NR>1 && NF>1 {print $1}' "$LIB_SRC"; } | grep -oE '[A-Z][A-Z0-9]{1,6}-[0-9]{2}' | sort -u) \
             | tr -d '[:space:]')
 c_nocontrol=$(comm -13 <(printf '%s\n' "$c_ids") \
-              <({ awk -F'\t' 'NR>1 && $2=="target" {print $1}' "$ENF_SRC"; awk -F'\t' 'NR>1 && NF>1 {print $1}' "$LIB_SRC"; } | grep -oE '[A-Z]{2,3}-[0-9]{2}' | sort -u) \
+              <({ awk -F'\t' 'NR>1 && $2=="target" {print $1}' "$ENF_SRC"; awk -F'\t' 'NR>1 && NF>1 {print $1}' "$LIB_SRC"; } | grep -oE '[A-Z][A-Z0-9]{1,6}-[0-9]{2}' | sort -u) \
               | tr -d '[:space:]')
 # v3: the CI lane is out of the product and its rows (PG-04/PG-05/PG-06) are cut, so there is
 # nothing to exclude — the census reads the matrix as it now stands.

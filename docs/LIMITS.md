@@ -680,6 +680,16 @@ the Node the gates ran under.
     list and R-31 dialect doctrine; the pack is not vendored, the row points at the practice. The
     row's control site is this repo's own public copy - `README.md` and `docs/*.md` are written
     under the discipline they name.
+71. **`A11Y-01` — the language attribute (added 2026-11-29).** Every tracked `*.html`/`*.htm`
+    file that carries an `<html` tag must carry a non-empty `lang` attribute on it (`xml:lang`
+    does not count, a bare `lang=` with an empty value fails, and the file is named with its
+    line). Zero tracked HTML files skips with `no tracked HTML document — nothing declares a
+    language`, and a file with no `<html` tag is counted *not a document*, never passed — a
+    text probe must not quantify over an empty set and call it green. The probe reads the
+    tracked bytes only: a lang the bundler injects into a built file, a language declared on
+    a wrapper element instead of `<html>`, and a missing lang on a JS-rendered shell are
+    invisible to it, and the generated trees (`node_modules`, `dist`, `build`, `out`,
+    `.next`, `coverage`) are excluded, so a document that lives only there is never seen.
 
 ---
 
