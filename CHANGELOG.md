@@ -5,6 +5,16 @@ version recorded in a target's `.goblin/installed.json` and the source `VERSION`
 
 ## Unreleased (v3 core: a default row set + a library)
 
+- **The default `todo_ceiling` gate no longer counts vendored code.** The default gate command the
+  installer writes had no `--exclude-dir`, so its TODO/FIXME probe walked dependency and build
+  directories (`node_modules/`, `.git/`, `dist/`, `build/`, `.next/`); every repo that had installed
+  its dependencies failed `GT-02` on day one on a count that was not its own code — six independent
+  installs measured 1996/4273/3207/1650/921/364 TODO lines with the old default and 0/0/2/1/0/0
+  once the dependency and build trees were excluded. The default command now carries
+  `--exclude-dir=node_modules --exclude-dir=.git --exclude-dir=dist --exclude-dir=build --exclude-dir=.next`,
+  and a new control in `tests/t-verify-red.sh` proves the gate stays green with 161 TODO lines
+  under `node_modules/` at the untouched 160 ceiling (red before the fix, measured on the pre-change
+  tree) while a TODO in a source file still fails it. Boundary recorded in docs/LIMITS.md #76.
 - **`AG-01`: an instruction file changes only with a recorded approval.** `AGENTS.md` — the file
   the gates are read from, editable by the very worker the gate polices — is now hash-pinned to
   `.gob/agents.approved` (append-only: date · sha256 · approver · one-line reason, latest row

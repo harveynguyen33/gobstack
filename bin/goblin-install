@@ -398,7 +398,7 @@ scaffold_checks	yes
 gate_name	commit
 gate_cmd	git rev-parse --verify --quiet HEAD
 gate2_name	todo_ceiling
-gate2_cmd	test "$(grep -rniE '\b(TODO|FIXME)\b' --include='*.ts' --include='*.tsx' --include='*.js' --include='*.jsx' --include='*.mjs' . 2>/dev/null | wc -l)" -le 160
+gate2_cmd	test "$(grep -rniE '\b(TODO|FIXME)\b' --include='*.ts' --include='*.tsx' --include='*.js' --include='*.jsx' --include='*.mjs' --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=dist --exclude-dir=build --exclude-dir=.next . 2>/dev/null | wc -l)" -le 160
 ratchet_name	client_js_bytes
 ratchet_cmd	find .next/static dist/assets dist -type f -name '*.js' -exec cat {} + 2>/dev/null | wc -c
 ratchet_ceiling	measure

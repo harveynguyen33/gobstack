@@ -3,14 +3,14 @@
 # own violation. A verifier that only ever prints GREEN is a failure, and this is the file that
 # proves it is not one. Run by tests/run-tests.sh.
 #
-# One control per target-scope row: 113 `expect_red` call sites and 44 `expect_green`
-# — 157 calls over all 65 of the rule set's target rows (the four source-scope rows
+# One control per target-scope row: 113 `expect_red` call sites and 45 `expect_green`
+# — 158 calls over all 65 of the rule set's target rows (the four source-scope rows
 # carry controls of their own in tests/run-tests.sh). Batch 2b-ii: 37 of those 65 rows are
 # off-by-default (the LIBRARY, manifest/library.tsv); this file drives them by first enabling
 # them (enable_lib_row) exactly as a repo would, so no moved check loses its control. Measured at
 # this revision: 65 distinct ids against the matrix+library, 0 phantom ids and 0 target row left
 # The census is recomputed from this file by tests/t-doc-promises.sh;
-# README's census sentence must read `157 over 65 target rows`.
+# README's census sentence must read `158 over 65 target rows`.
 #
 # The rows whose check column is literally `advisory` carry a WIRE control: it replaces the row's
 # check with a command that fails and proves the row is wired into the runner, not that the rule
@@ -98,10 +98,10 @@ restore_all() {
   cp -a "$BK/gitignore" .gitignore
   rm -f checks/green.mjs checks/red.mjs newfile.txt todo-marker.mjs ROUND-001-SPEC.md stray.txt \
         ROUND-000-SPEC.md .gob/state.json .gob/last-gate-line .gob/.ds-report \
-        .envrc package.json reference-manifest.json
+        .envrc package.json reference-manifest.json node_modules/a-package/index.js
   # P15: the four RC- controls declare a corpus in directories a class-A install does not have, so
   # the last thing each leaves behind is removed here (the r_rc03_git hook only handles the index).
-  rm -rf manifests refs notes
+  rm -rf manifests refs notes node_modules
   # Z2-3's harness carries shell metacharacters in its NAME, so it needs its own rm: `checks/*.mjs`
   # would expand to it, but an unquoted glob in a restore path is exactly the habit that control
   # exists to break.
@@ -275,6 +275,13 @@ m_drop_gate_line(){ rm -f .gob/last-gate-line; }
 m_no_ratchet()    { sed -i 's/^ratchet\.name:.*/ratchet.name:/' AGENTS.md; }
 m_ratchet_rise()  { mkdir -p dist/assets; printf 'console.log("a byte that was not there before")\n' > dist/assets/chunk.js; }
 m_todo_gate()     { sed -i 's/-le 160/-le 0/' AGENTS.md; printf '// TODO: over the ceiling\n' > todo-marker.mjs; }
+# The default todo_ceiling command is a text probe over the working tree. Before it grew its
+# --exclude-dir flags it walked dependency and build directories too, so a fresh install with
+# its dependencies on disk failed GT-02 on a count that was not the repo's own code. The GREEN
+# half below is the failure mode the excludes remove: 161 TODO lines under node_modules/ at the
+# untouched 160 ceiling. The RED half above (m_todo_gate) is unchanged and proves a TODO in a
+# source file still bites - that one must stay RED after the excludes, or the fix over-corrected.
+m_todo_vendored() { mkdir -p node_modules/a-package; for i in $(seq 1 161); do printf '// TODO: vendored, not the repos own code\n'; done > node_modules/a-package/index.js; }
 
 m_no_harness_dir() { sed -i 's|^harness_dir: .*|harness_dir: nowhere|' AGENTS.md; }
 pin_pre_change() { sed -i "s/^replay\.commit:.*/replay.commit: $PRE_CHANGE/" AGENTS.md; }
@@ -530,6 +537,11 @@ expect_red "the ratchet above its ceiling"         GT-05 1 m_ratchet_rise
 # G4 D2 moved the TODO count out of the ratchet and into a gate. One control for the row that
 # still holds it, so the move is measured rather than asserted.
 expect_red "the TODO ceiling gate, moved from the ratchet" GT-02 1 m_todo_gate
+# The exclude flags on the default todo_ceiling command: the GREEN half is the false RED the
+# fix removes — a vendored tree above the ceiling must not fail GT-02 — and it is RED on the
+# pre-fix tree, where the probe counted the vendored lines (161 > 160). The RED half directly
+# above proves the excludes did not blind the gate to a TODO in the repo's own source.
+expect_green "a vendored TODO tree does not fail the ceiling" GT-02 m_todo_vendored
 
 expect_red "a declared harness dir that is absent"  HS-01 1 m_no_harness_dir
 expect_red "a harness green on both trees"         HS-02 1 m_green_harness

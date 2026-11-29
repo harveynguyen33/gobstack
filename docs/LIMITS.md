@@ -726,6 +726,16 @@ the Node the gates ran under.
     worker crashed" is naming a cause it never measured. No row can read intent out of a log. The
     discipline, for any agent writing up a failure: quote the event that names the cause, and if the
     only evidence is an exit code, say the cause is unknown rather than inventing a plausible one.
+76. **The TODO ceiling counts only the repo's own tree (added 2026-11-29).** The default
+    `todo_ceiling` gate is a text probe over a declared glob of JS-family extensions — it never
+    parsed a dependency graph — so the probe walked dependency and build directories too, and six
+    independent installs measured 1996/4273/3207/1650/921/364 TODO lines before any of the repos'
+    own code was counted at all (the same six, with the dependency and build trees excluded,
+    measure 0/0/2/1/0/0). The default command now carries `--exclude-dir` for `node_modules`,
+    `.git`, `dist`, `build` and `.next`. Two boundaries remain: the probe still cannot tell a TODO
+    in a comment from a TODO in a string literal, and an excluded directory is excluded from the
+    count entirely — a TODO under `node_modules/` is invisible to the gate by construction, not
+    adjudicated, so a repo whose real TODO lives inside a vendored copy is not measured.
 
 ---
 
