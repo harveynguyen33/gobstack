@@ -690,6 +690,17 @@ the Node the gates ran under.
     a wrapper element instead of `<html>`, and a missing lang on a JS-rendered shell are
     invisible to it, and the generated trees (`node_modules`, `dist`, `build`, `out`,
     `.next`, `coverage`) are excluded, so a document that lives only there is never seen.
+72. **`UI-01` — the focus outline (added 2026-11-29).** A tracked `*.css`/`*.scss`/`*.sass`/
+    `*.less` file that disables the focus outline (`outline: none` / `outline: 0`, any
+    spacing, case-insensitive) must carry a `:focus`, `:focus-visible` or `:focus-within`
+    rule in the SAME file, and the offending declaration is named with its line. Comments
+    are stripped first (`/* ... */` and `// ...`), so a commented-out `outline: none` never
+    fails the file, and zero tracked stylesheets skips with `no tracked stylesheet —
+    nothing hides a focus ring` rather than passing over an empty set. The probe reads the
+    tracked bytes only: the `:focus` rule need not actually restore a visible ring, so the
+    row catches removal, not a poor replacement, and Tailwind/inline utility classes are
+    invisible to it. The generated trees (`node_modules`, `dist`, `build`, `out`, `.next`,
+    `coverage`) are excluded, so a stylesheet that lives only there is never seen.
 
 ---
 

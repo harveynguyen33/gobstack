@@ -2792,12 +2792,13 @@ rc_hdr_field() {
   '
 }
 
-# ---- A11Y-01: the accessibility row (2026-11-29) --------------------------------
-# It is a TEXT probe over the tracked tree. House rules from the engine bug-classes:
-# it never quantifies over an empty set (zero tracked files -> SKIP exit 3 with a reason,
+# ---- A11Y-01 / UI-01: the accessibility and focus-visibility rows (2026-11-29) ---
+# Both are TEXT probes over the tracked tree. House rules from the engine bug-classes:
+# they never quantify over an empty set (zero tracked files -> SKIP exit 3 with a reason,
 # never a green count over nothing), a file that cannot be parsed as the artifact is
-# counted "not a document" rather than passed by implication, and the verdict line
-# always states how many files were inspected so a reader can see the set was non-empty.
+# counted "not a document" / "not a stylesheet" rather than passed by implication, and
+# the verdict line always states how many files were inspected so a reader can see the
+# set was non-empty.
 
 # g_html_lang <file> — the <html> tag's language state, one line:
 #   NODOC           no `<html` tag anywhere in the file -> not an HTML document
@@ -2856,6 +2857,67 @@ EOF
   printf 'every HTML document declares its language\n'
   return 0
 }
+
+# g_css_strip_comments — comment-stripped CSS with line numbers preserved: /* ... */
+# (including across lines) and // to end of line are blanked, every other byte kept,
+# exactly one output line per input line. A `//` preceded by `:` is a URL scheme, not
+# a comment, and is left alone.
+g_css_strip_comments() {
+  awk '
+    BEGIN { inc = 0 }
+    {
+      out = ""; rest = $0
+      while (length(rest) > 0) {
+        if (inc) {
+          e = index(rest, "*/")
+          if (e == 0) { rest = "" }
+          else { rest = substr(rest, e + 2); inc = 0 }
+        } else {
+          s = index(rest, "/*")
+          h = index(rest, "//")
+          while (h > 1 && substr(rest, h - 1, 1) == ":") {
+            hn = index(substr(rest, h + 2), "//")
+            h = (hn == 0) ? 0 : h + 1 + hn
+          }
+          if (s == 0 && h == 0) { out = out rest; rest = "" }
+          else if (h > 0 && (s == 0 || h < s)) { out = out substr(rest, 1, h - 1); rest = "" }
+          else { out = out substr(rest, 1, s - 1); rest = substr(rest, s + 2); inc = 1 }
+        }
+      }
+      print out
+    }
+  ' "$1"
+}
+
+check_ui_01() {
+  local files f n=0 bad=0 stripped hits first
+  files=$( cd "$ROOT" && git ls-files '*.css' '*.scss' '*.sass' '*.less' 2>/dev/null \
+           | grep -vE '(^|/)(node_modules|dist|build|out|\.next|coverage)/' || true )
+  if [ -z "$files" ]; then
+    printf 'no tracked stylesheet — nothing hides a focus ring\n'
+    return 3
+  fi
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    n=$((n + 1))
+    stripped=$(g_css_strip_comments "$ROOT/$f")
+    hits=$(printf '%s\n' "$stripped" | grep -niE 'outline[[:space:]]*:[[:space:]]*(none|0)([^[:alnum:]_-]|$)' || true)
+    [ -n "$hits" ] || continue
+    if printf '%s\n' "$stripped" | grep -qiE ':(focus|focus-visible|focus-within)([^[:alnum:]_-]|$)'; then
+      continue
+    fi
+    bad=1
+    first=$(printf '%s\n' "$hits" | head -1 | cut -d: -f1)
+    printf '%s:%s — outline:none/0 with no :focus, :focus-visible or :focus-within rule in the same file\n' "$f" "$first"
+  done <<EOF
+$files
+EOF
+  printf '%d tracked stylesheet(s) inspected\n' "$n"
+  [ "$bad" -eq 0 ] || return 1
+  printf 'every outline:none/0 sits beside a focus rule\n'
+  return 0
+}
+
 # ---- the day-one framing (review 1, scope 3) ----------------------------------
 # One shape is an undeserved red for a person who just cloned a repo: the repo looks freshly
 # cloned (.gob committed, but fewer than 3 commits) -> one banner line after the verdict.

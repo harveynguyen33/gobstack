@@ -11,7 +11,7 @@ Use when adopting goblin-stack in a repo, or starting one.
    no agent skills. Vendor the Hermes project tier with `--skills yes` if you want them installed.
 2. **`goblin-verify`** — a default install (core procedure tier vendored under `.gob/skills/`)
    verifies green:
-   `19 passed, 0 failed, 0 advisory, 8 skipped`, exit 0, once `HANDOFF.md` names a commit that
+   `19 passed, 0 failed, 0 advisory, 9 skipped`, exit 0, once `HANDOFF.md` names a commit that
    exists (a target that already has a commit gets it filled in by the install; a repo with no
    commit yet keeps the scaffold's `0000000` placeholder, and that is the day-one red:
    `17 passed, 2 failed` - `HP-05` and `GT-02`).

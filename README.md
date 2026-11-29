@@ -83,7 +83,7 @@ After installing, in this order:
     .gob/bin/goblin-verify                    # or gob verify, anywhere in the target
 
 **A default install verifies green — `19 passed, 0 failed, 0 advisory,
-8 skipped`, exit 0 — once `HANDOFF.md` names a commit that exists. Before that edit the
+9 skipped`, exit 0 — once `HANDOFF.md` names a commit that exists. Before that edit the
 scaffold's `0000000` placeholder is the one expected red.** Seven rows skip: `AG-01` has no
 approval record yet (a plain install writes none; `gob approve-agents "<reason>"` records the
 first, and `gob init --write` writes it for you); `SK-01`, `SK-02` and
@@ -205,7 +205,7 @@ yet, not red). Every run prints what it cannot see.
     bash tests/run-tests.sh
 
 Runs the source-scope rules (PR-01..PR-04) and the test scripts, including `t-verify-red.sh` —
-one control per target-scope row (151 over 62 target rows), each required to go RED and then
+one control per target-scope row (152 over 63 target rows), each required to go RED and then
 restored. **A verifier that only ever prints GREEN is a failure**, so that file is the one that
 matters most.
 

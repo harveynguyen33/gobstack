@@ -10,7 +10,7 @@
 # them (enable_lib_row) exactly as a repo would, so no moved check loses its control. Measured at
 # this revision: 61 distinct ids against the matrix+library, 0 phantom ids and 0 target row left
 # The census is recomputed from this file by tests/t-doc-promises.sh;
-# README's census sentence must read `151 over 62 target rows`.
+# README's census sentence must read `152 over 63 target rows`.
 #
 # The rows whose check column is literally `advisory` carry a WIRE control: it replaces the row's
 # check with a command that fails and proves the row is wired into the runner, not that the rule
@@ -1449,6 +1449,8 @@ expect_red "CW-01 (advisory row: wired, not biting)" CW-01 1 m_cw_01
 # behaviour (clean green, planted bad, named file, zero-file skip) is tests/t-a11y-ui.sh.
 m_a11y_01()       { m_row_fails A11Y-01; }
 expect_red "A11Y-01 (wired, not biting)" A11Y-01 1 m_a11y_01
+m_ui_01()         { m_row_fails UI-01; }
+expect_red "UI-01 (wired, not biting)" UI-01 1 m_ui_01
 restore_all
 
 FINAL=$(bash .gob/bin/goblin-verify 2>&1); FINAL_RC=$?

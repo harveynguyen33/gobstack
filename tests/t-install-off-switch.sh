@@ -83,7 +83,7 @@ check "  and no Hermes project tier was installed (it is still opt-in)" "$?"
 # checks/*.mjs. (The 21/0/0/6 shape was the false green FIX 1 removed.) Then 19/0/0/7 when the
 # curation wave of 2026-11-25 withdrew the four electron bans outright
 # (docs/AUDIT-2026-11-25-framework-agnostic.md).
-printf '%s' "$NS_OUT" | grep -q '19 passed, 0 failed, 0 advisory, 8 skipped'
+printf '%s' "$NS_OUT" | grep -q '19 passed, 0 failed, 0 advisory, 9 skipped'
 check "  and the numbers are pinned (V3-3 + GAP-2/3 + FIX 1 + AG-01's skip: core tier + GLOB bans, 19/0/0/7)" "$?"
 
 # ---- the part switch is still real: an explicit --opt-out skills turns the rows off ------------
@@ -99,8 +99,8 @@ printf '%s' "$OO_OUT" | grep -q 'SKIP  SK-01  .*opt-out: skills'
 check "  and the skill rows are opt-out, not absent (the switch is real)" "$?"
 printf '%s' "$OO_OUT" | grep -q 'SKIP  SK-02'
 check "  and SK-02 is opt-out rather than FAIL" "$?"
-printf '%s' "$OO_OUT" | grep -q '16 passed, 0 failed, 0 advisory, 11 skipped'
-check "  and the opt-out numbers are pinned (16/0/0/11: the three skill rows skip again, AG-01 skips with no record, A11Y-01 skips with no HTML)" "$?"
+printf '%s' "$OO_OUT" | grep -q '16 passed, 0 failed, 0 advisory, 12 skipped'
+check "  and the opt-out numbers are pinned (16/0/0/12: the three skill rows skip again, AG-01 skips with no record, A11Y-01 skips with no HTML, UI-01 with no stylesheet)" "$?"
 
 # ---- W6 migration safety: an upgrade must not strip previously-installed skills ---------------
 # The pre-W6 default was --skills yes, so every existing install carries .hermes/skills recorded

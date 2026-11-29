@@ -5,10 +5,10 @@
 # run). This file proves each row's BODY against throwaway fixture repos, per the engine
 # bug-classes: a clean tree passes, a planted violation fails and the message names the file
 # and line, and a zero artifact set is a SKIP with its stated reason — never a vacuous pass,
-# never a green count over nothing. The UI-01 half lands with the UI-01 row (2026-11-29).
+# never a green count over nothing (2026-11-29).
 #
 #   A11Y-01  every tracked HTML document declares a non-empty lang on <html>
-#   UI-01    outline:none/0 requires a focus rule in the same stylesheet   (added with UI-01)
+#   UI-01    outline:none/0 requires a focus rule in the same stylesheet
 set -uo pipefail
 
 SRC=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -100,6 +100,63 @@ git add -A && git commit -q -m "html"
 run A11Y-01
 want "a document only under dist/ is not the tracked set" SKIP
 out_has "the skip reason is stated (excluded tree)" "no tracked HTML document — nothing declares a language"
+
+# ==== UI-01 ==================================================================================
+
+# 6. a clean stylesheet with no outline at all — PASS, the inspected count is stated
+fixture ui-clean
+printf '/* theme */\nbutton { color: red; }\n' > theme.css
+printf '// scss flavour\n.x { color: blue }\n' > theme.scss
+git add -A && git commit -q -m "css"
+run UI-01
+want "clean stylesheets (css + scss, no outline)" PASS
+out_has "clean tree counts what it inspected" "2 tracked stylesheet(s) inspected"
+
+# 7. planted bad: outline:none with no focus rule — FAIL, the file and the line are named
+fixture ui-bad
+printf '/* theme */\nbutton { outline: none; color: red; }\n' > bad.css
+git add -A && git commit -q -m "css"
+run UI-01
+want "planted outline:none with no :focus rule" FAIL
+out_has "the failing file is named with its line" "bad.css:2"
+
+# 8. the same file ALSO carrying a focus rule is the escape hatch the rule names
+fixture ui-focus
+printf 'a { outline: 0 }\na:focus { outline: none }\n' > ok.css
+git add -A && git commit -q -m "css"
+run UI-01
+want "outline:0 beside a :focus rule in the same file" PASS
+
+# 9. a commented-out outline:none must not fail the file — the comment strip is real
+fixture ui-comment
+printf '/* button { outline: none; } moved to the utility layer */\n.x { color: blue }\n' > c-block.css
+printf '// button { outline: none; }\n.y { color: blue }\n' > c-line.scss
+git add -A && git commit -q -m "css"
+run UI-01
+want "commented-out outline:none (block and line), no focus rule" PASS
+
+# 10. case and spacing variants are the same declaration
+fixture ui-case
+printf 'a:hover { OUTLINE: NONE }\n' > casehit.css
+git add -A && git commit -q -m "css"
+run UI-01
+want "OUTLINE: NONE (case-insensitive, no focus rule)" FAIL
+out_has "the failing file is named with its line" "casehit.css:1"
+
+# 11. zero tracked stylesheets — SKIP with the stated reason, never a vacuous pass
+fixture ui-empty
+run UI-01
+want "zero tracked stylesheets" SKIP
+out_has "the skip reason is stated" "no tracked stylesheet — nothing hides a focus ring"
+
+# 12. stylesheets only inside an excluded generated tree are not the tracked set
+fixture ui-generated
+mkdir -p node_modules/pkg
+printf 'button { outline: none; }\n' > node_modules/pkg/x.css
+git add -A && git commit -q -m "css"
+run UI-01
+want "a stylesheet only under node_modules/ is not the tracked set" SKIP
+out_has "the skip reason is stated (excluded tree)" "no tracked stylesheet — nothing hides a focus ring"
 
 echo
 if [ "$fail" -eq 0 ]; then echo "t-a11y-ui: PASS"; else echo "t-a11y-ui: FAIL"; fi
