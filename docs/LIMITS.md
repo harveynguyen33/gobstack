@@ -751,6 +751,22 @@ the Node the gates ran under.
     first line carries the match must PASS on an engine that drains and FAIL on one that does
     not. The honest boundary: a drained consumer reads all of its input, so a huge file now
     costs its full read every time the probe runs — correctness bought with bytes, deliberately.
+78. **A tool that reads its own historical record must keep parsing it forever, or an upgrade
+    becomes a one-way door (added 2026-11-29).** One adopted repo sat on engine 0.7.2 through two
+    full upgrade sweeps while `goblin-verify` reported 0 failed — because the sweep ran the OLD
+    engine. The repo's install record carried `"skills": "core"`, a value an earlier installer
+    wrote and accepted; the current installer read its own history back as command-line input and
+    refused it (exit 2, before vendoring), so the repo froze on a stale engine that still reported
+    green. The record is now translated before validation: `LEGACY_SKILLS_MAP` in `goblin-install`
+    is a data table (`old<TAB>current`, one line per alias this tool ever wrote) and the run
+    prints one line naming the translation (`skills: recorded "core" now means the 5 core
+    skills`). The boundary is stated, not implied: the mapping covers values THIS TOOL wrote; a
+    value a human typed that no version ever wrote (`"wat"`) is still refused loudly. And the
+    stale-engine direction itself is now a row, not a grep: IN-02 states the version pair — the
+    record's declared version must equal the running engine's, so a half-done upgrade (record
+    written, vendoring aborted, or the reverse) FAILs naming both sides instead of passing
+    silently. What no row can see: a record and engine that agree because BOTH are stale — the
+    sweep must run the current engine for the comparison to mean anything.
 
 ---
 

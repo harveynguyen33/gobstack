@@ -578,6 +578,22 @@ check_in_04() {
 }
 
 check_in_02() {
+  # The stale-engine clause (LIMITS #78): the record's declared version must equal the engine
+  # running these rows. A half-done upgrade (record written, vendoring aborted — or the
+  # reverse) used to pass silently, and a stale engine reports green: the one failure
+  # direction this product must never produce. The FAIL states the version PAIR — a drift
+  # message that prints only one side costs a debugging round. Global mode skips: the running
+  # engine is not the repo's (its clauses above already decline to hash another engine's
+  # absence), and a record with no version is IN-01's failure, not this clause's.
+  if [ "$ENGINE_MODE" = "vendored" ] && [ -s "$INSTALLED" ]; then
+    local rec_ver
+    rec_ver=$(g_installed_scalar "$INSTALLED" version)
+    if [ -n "$rec_ver" ] && [ "$rec_ver" != "$GOBLIN_VERIFY_VERSION" ]; then
+      printf 'engine version drift: record %s, engine %s\n' "$rec_ver" "$GOBLIN_VERIFY_VERSION"
+      printf 'recover: re-run the upgrade from the gobstack tree: goblin-install --target %s --upgrade\n' "$ROOT"
+      return 1
+    fi
+  fi
   # The W1 semantic split (§2.2). Clause 1 - the per-repo mode: hash every recorded file,
   # the practice pin rides along - is byte-for-byte what this row has always done, and a
   # fresh install keeps it (installed.json carries no engine: block).

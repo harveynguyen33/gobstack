@@ -345,6 +345,27 @@ if [ "$RE_PIN" -eq 1 ]; then
   exit 0
 fi
 
+# The legacy map: values an earlier goblin-install WROTE into the record's options.skills,
+# mapped to their current equivalent. DATA, not a chain of ifs — a new historical alias is one
+# name<TAB>value line here. The record is history, never command line: a value this tool wrote
+# must keep parsing forever, or every later --upgrade exits 2 before vendoring and the repo
+# freezes on a stale engine that still reports green (docs/LIMITS.md #78). The reachable
+# history of this file wrote only yes/no/all/name-lists (all still current); "core" is the
+# pre-library era's core tier, kept for records the published 0.7.x line wrote. A value this
+# tool never wrote (a human typed it) has no line here and stays refused by the validation
+# below — our own history always parses, but anything does not go.
+LEGACY_SKILLS_MAP="core	no"
+
+# skills_describe <spec> — one human phrase for a skills spec, used by the translation line.
+skills_describe() {
+  case "$1" in
+    no)  printf 'the 5 core skills' ;;
+    yes) printf 'the 5 core skills plus the full .hermes set' ;;
+    all) printf "every skill in the repo's skills/" ;;
+    *)   printf '%s' "$1" ;;
+  esac
+}
+
 # W6 migration safety: on a --upgrade (or any re-install) of a repo whose record shows skills
 # were installed, an OMITTED --skills flag must READ that state, not silently strip it. The
 # idempotence contract (created/updated/unchanged) holds only if the effective skills choice
@@ -355,6 +376,15 @@ fi
 # is stable through every re-install.
 if [ -f "$INSTALLED" ] && [ "$SKILLS_NAMED" -eq 0 ]; then
   PREV_SKILLS=$(g_installed_scalar_options "$INSTALLED" skills)
+  # Legacy translation BEFORE validation: a value this tool wrote in an earlier version maps
+  # to its current equivalent, and one line names the translation so the record change is
+  # auditable in the run's output. An unmapped value falls through untouched — invented
+  # values are still refused below (S2, tests/t-install-legacy-skills.sh).
+  MAPPED_SKILLS=$(printf '%s' "$LEGACY_SKILLS_MAP" | awk -F'\t' -v k="$PREV_SKILLS" '$1==k {print $2}')
+  if [ -n "$MAPPED_SKILLS" ]; then
+    g_info "skills: recorded \"$PREV_SKILLS\" now means $(skills_describe "$MAPPED_SKILLS")"
+    PREV_SKILLS="$MAPPED_SKILLS"
+  fi
   case "$PREV_SKILLS" in
     ""|no) ;;
     *) SKILLS="$PREV_SKILLS"

@@ -5,6 +5,18 @@ version recorded in a target's `.goblin/installed.json` and the source `VERSION`
 
 ## Unreleased (v3 core: a default row set + a library)
 
+- **The install record is history, never command line.** A record carrying `"skills": "core"` —
+  a value an earlier installer wrote and accepted — made every later `--upgrade` exit 2 before
+  vendoring, freezing adopted repos on a stale engine that `goblin-verify` still reported green
+  (measured: one repo sat on 0.7.2 through two upgrade sweeps at 0 failed). The installer now
+  translates its own historical values before validation (`LEGACY_SKILLS_MAP`, a data table, not
+  a chain of ifs) and prints the translation (`skills: recorded "core" now means the 5 core
+  skills`); the record ends at the equivalent current value, and a second upgrade is a no-op
+  again. An invented value the tool never wrote (`"wat"`) is still refused. IN-02 gained the
+  stale-engine clause: the record's declared version must equal the running engine's, and a
+  mismatch FAILs stating both versions — a half-done upgrade can no longer pass silently.
+  `tests/t-install-legacy-skills.sh` holds the control (RED before the fix) and the negative
+  half; the lesson is docs/LIMITS.md #78.
 - **`AG-01`: an instruction file changes only with a recorded approval.** `AGENTS.md` — the file
   the gates are read from, editable by the very worker the gate polices — is now hash-pinned to
   `.gob/agents.approved` (append-only: date · sha256 · approver · one-line reason, latest row
