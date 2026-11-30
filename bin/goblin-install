@@ -28,7 +28,7 @@
 
 set -uo pipefail
 
-GOBLIN_INSTALL_VERSION="0.7.8"
+GOBLIN_INSTALL_VERSION="0.7.9"
 SELF_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SRC=$(cd "$SELF_DIR/.." && pwd)
 # shellcheck source=goblin-lib.sh
@@ -869,6 +869,13 @@ put ".gob/bans/layer-check.sh" "$SRC/bans/layer-check.sh"
 # block is written into it through g_agents_write — the same path every later rewrite takes,
 # so the block is never a second copy of the file and the body is never machine-owned.
 render "$SRC/templates/AGENTS.md.tmpl" DATE "$STAMP" > "$TMP/agents-body"
+# The counters and the file's own existence, captured around put_once: the block write below
+# changes the same file, and a change must be counted ONCE, in the right bucket, with the
+# record's hash matching what is on disk (a duplicate row in files.tsv would also emit a
+# duplicate JSON key, and the awk reader keeps the first one - measured: IN-02 drift on a
+# fresh install, the exact failure the release was fixing).
+AG_EXISTED=$([ -f "$TARGET/AGENTS.md" ] && echo 1 || echo 0)
+UPDATED_WAS=$UPDATED; UNCHANGED_WAS=$UNCHANGED
 put_once "AGENTS.md" "$TMP/agents-body"
 if [ "$DRY_RUN" -eq 0 ] && [ -f "$CONFIG" ]; then
   # The install-once contract for the project's own answers: on a RE-install (the previous
@@ -896,9 +903,60 @@ if [ "$DRY_RUN" -eq 0 ] && [ -f "$CONFIG" ]; then
   # on the previous install record: an AGENTS.md that carries a gob block is the project's
   # answers whether or not installed.json survived, and the carry is a no-op when no block
   # exists (so a fresh install still renders today's defaults).
+  # A re-install must not DECLARE a gate the project never chose. `gob init --write` drops every
+  # default gate_*_cmd except the one the proposal declared on purpose (a gate the config
+  # declares must be one the project picked, never a leftover naming a gate the HANDOFF does not
+  # render). The installer had no matching rule, so the next --upgrade put the dropped defaults
+  # BACK: AGENTS.md changed, AG-01 (whose record pins that file) went red, and the run still
+  # printed "no-op: N files unchanged". Measured 2026-11-30 on a repo adopted by `gob init
+  # --write`: 1 declared gate before, 3 after, 0 files reported updated.
+  # Keep exactly the gates the block already declares; the values of those stay whatever the
+  # render says (that is how a corrected default reaches an existing install).
+  if [ -n "$PREV_FILES" ]; then
+    DECLARED_GATES=$(g_agents_gate_names "$CONFIG")
+    : > "$TMP/agents-block.gated"
+    while IFS= read -r line; do
+      case "$line" in
+        gate_*_cmd:*)
+          gname=${line#gate_}; gname=${gname%%_cmd:*}
+          printf '%s\n' "$DECLARED_GATES" | grep -qxF "$gname" || continue ;;
+      esac
+      printf '%s\n' "$line"
+    done < "$TMP/agents-block" > "$TMP/agents-block.gated"
+    mv "$TMP/agents-block.gated" "$TMP/agents-block"
+  fi
   carry_forward
+  AG_BEFORE=$(g_sha256_file "$CONFIG" 2>/dev/null || printf '')
   g_agents_write "$CONFIG" < "$TMP/agents-block" >/dev/null \
     || { g_err "could not write the gob block into $CONFIG"; exit 1; }
+  # A block rewrite IS a change to the file AG-01 pins. Say so three ways: count it once, record
+  # who changed it, and never print "no-op" over it. The row is not an approval on the project's
+  # behalf - it is the history entry the rule asks for, with the installer named as the actor.
+  AG_AFTER=$(g_sha256_file "$CONFIG" 2>/dev/null || printf '')
+  if [ -n "$AG_BEFORE" ] && [ "$AG_BEFORE" != "$AG_AFTER" ]; then
+    if [ "$DRY_RUN" -eq 1 ]; then
+      g_info "plan: AGENTS.md (the gob block re-renders)"
+    else
+      # Re-pin the ONE row put_once wrote, in place: appending a second row would emit a
+      # duplicate JSON key and the reader keeps the first, which is the pre-merge hash.
+      awk -F'\t' -v OFS='\t' -v p="AGENTS.md" -v h="$AG_AFTER" \
+        '$1 == p { print $1, h; next } { print }' "$TMP/files.tsv" > "$TMP/files.tsv.repin" \
+        && mv "$TMP/files.tsv.repin" "$TMP/files.tsv"
+      # Counted once: a first install already counted it as created; a re-install counted it as
+      # unchanged (same body) or updated (different body) - move it to `updated` only if the
+      # write above did not already do that.
+      if [ "$UPDATED" -eq "$UPDATED_WAS" ] && [ "$AG_EXISTED" -eq 1 ]; then
+        [ "$UNCHANGED" -gt "$UNCHANGED_WAS" ] && UNCHANGED=$((UNCHANGED - 1))
+        UPDATED=$((UPDATED + 1))
+      fi
+      if [ -n "$PREV_FILES" ] && [ -f "$TARGET/.gob/agents.approved" ] && [ -f "$SRC/bin/goblin-approve" ]; then
+        bash "$SRC/bin/goblin-approve" --target "$TARGET" \
+          "goblin-install v${VERSION} re-rendered the config block" >/dev/null 2>&1 \
+          || g_info "warn: the block changed but the approval record could not be extended — run gob approve-agents \"<reason>\""
+      fi
+      [ -n "$PREV_FILES" ] && g_info "updated AGENTS.md (the gob block re-rendered; the approval record names the installer)"
+    fi
+  fi
 fi
 # The security lane's decision record is created once, then YOURS: it is an answer to a question
 # only the project can answer (G4 B3).

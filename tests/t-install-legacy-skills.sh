@@ -66,7 +66,11 @@ check "S2.3 the record is left untouched" \
 seed "$WORK/fresh"
 install "$WORK/fresh" >/dev/null
 check "S3.1 an intact install passes IN-02" "$( ( cd "$WORK/fresh" && bash .gob/bin/goblin-verify --only IN-02 >/dev/null 2>&1 ); echo $? )"
-sed -i 's/"version": "0.7.8"/"version": "0.0.9"/' "$WORK/fresh/.gob/installed.json"
+# The stale value must be written without naming the CURRENT version: a fixture that pins the
+# version string goes vacuous the moment VERSION moves (measured 2026-11-30: bumping 0.7.8 ->
+# 0.7.9 made this sed match nothing, the record kept the engine's version, IN-02 passed, and
+# the control that guards the stale-engine clause read as a defect in the product).
+sed -i 's/"version": "[^"]*"/"version": "0.0.9"/' "$WORK/fresh/.gob/installed.json"
 OUT3=$( cd "$WORK/fresh" && bash .gob/bin/goblin-verify --only IN-02 2>&1 ); RC3=$?
 EV=$(engine_version "$WORK/fresh")
 check "S3.2 a stale record version FAILs IN-02 (got rc $RC3)" "$([ "$RC3" != 0 ] && echo 0 || echo 1)"

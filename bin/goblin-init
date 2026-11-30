@@ -560,6 +560,22 @@ CONFIG="$TARGET/AGENTS.md"
   done < <(g_agents_pairs "$CONFIG")
 } | g_agents_write "$CONFIG" >/dev/null || { g_err "could not write the gob block into $CONFIG"; exit 1; }
 
+# installed.json was emitted by the installer BEFORE this merge, so its AGENTS.md hash describes
+# the pre-merge file. IN-02 compares that hash against the file on disk, which means the blessed
+# path (`gob init --write`) left day one RED with `IN-02 drift: AGENTS.md recorded <body> now
+# <merged>` — measured 2026-11-30 on a clean repo at 0.7.9, while a plain install of the same
+# version was green. Re-pin the one entry this command changed (files object, first match only:
+# the `owned` object carries a different hash and different meaning).
+if [ -f "$TARGET/.gob/installed.json" ]; then
+  AG_SHA=$(g_sha256_file "$CONFIG")
+  awk -v sha="$AG_SHA" '
+    BEGIN { done = 0 }
+    { if (!done && $0 ~ /^    "AGENTS\.md": "[^"]*"/) { sub(/: "[^"]*"/, ": \"" sha "\""); done = 1 } ; print }
+  ' "$TARGET/.gob/installed.json" > "$TARGET/.gob/installed.json.new" \
+    && mv "$TARGET/.gob/installed.json.new" "$TARGET/.gob/installed.json" \
+    || { g_err "could not re-pin the AGENTS.md hash in $TARGET/.gob/installed.json (IN-02 would read drift)"; exit 1; }
+fi
+
 # Fail closed: the declared gate must read back through the engine's own reader.
 GOT_GATE=$(g_agents_gates "$CONFIG" | head -n 1 | awk -F'\t' '{print $2}')
 [ "$GOT_GATE" = "$GATE_CMD" ] || { g_err "the first gate did not land in $CONFIG (reader sees '$GOT_GATE', wanted '$GATE_CMD')"; exit 1; }
