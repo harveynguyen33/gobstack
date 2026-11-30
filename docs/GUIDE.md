@@ -505,8 +505,10 @@ The one-liner, per user account:
 
     claude mcp add gob -- npx -y @techgoblin/gobstack mcp
 
-or, committed with the repo so every teammate's agent picks it up: `gob init --write` writes
-a repo-root `.mcp.json` as part of the install (Claude Code and Cursor auto-detect it). It is
+or, committed with the repo so every teammate's agent picks it up: `gob init --write
+--with-mcp-config` writes a repo-root `.mcp.json` (Claude Code and Cursor auto-detect it). The
+repo-root `.mcp.json` registration is opt-in since the v3 enhance layer: a plain `--write` prints
+`no .mcp.json written` and names the flag — it never creates one behind your back. It is
 ask-once, and never overwrites a `.mcp.json` you customized.
 
 ### The 5-skill payload
