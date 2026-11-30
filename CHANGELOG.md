@@ -3,7 +3,7 @@
 One line per released version. `goblin-install --upgrade` prints the delta between the
 version recorded in a target's `.goblin/installed.json` and the source `VERSION`.
 
-## Unreleased (v3 core: a default row set + a library)
+## 0.7.9 (rows + fix: an install record's own history parses, and a stale engine pair FAILs)
 
 - **The install record is history, never command line.** A record carrying `"skills": "core"` —
   a value an earlier installer wrote and accepted — made every later `--upgrade` exit 2 before
@@ -29,15 +29,6 @@ version recorded in a target's `.goblin/installed.json` and the source `VERSION`
   Only the hash is coverage: a record row carries no file name, so a reason naming another file
   clears nothing (the control pins it). What the row cannot see — a forged record, an unread
   diff, a record rewritten alongside the file — is docs/LIMITS.md #60.
-- **The default verifier is the ~19-row core; the rest lives in a library.** `verify` now runs a
-  row set that is right for every repo — `IN-01..04`, `HP-01/02/03/05`, `GT-01/02/03`,
-  `FM-01/02`, `SC-01`, `SK-01..04`, `BN-00`, plus the 8 `applies_when`-gated bans. The other 32
-  target rows moved to `manifest/library.tsv` (off by default, available-but-off); nothing was
-  deleted or commented out. `gob verify --library` lists each off row with its id, a one-line
-  purpose and the enable hint — the discovery surface for the extend mechanism. The default run
-  never executes a library row and its summary counts them, so a green run is never the whole
-  story. No moved check lost its control: `t-verify-red.sh` enables a library row before running
-  its negative control.
 - **A repo turns a library row on through a repo-local override.** `.gob/manifest/enforcement.local.tsv`
   (versioned with the repo) is merged into the run alongside the matrix: a row pasted there behaves
   exactly like a built-in row — PASS, FAIL with its `remedy:` line, or reported not-applicable — and
@@ -49,6 +40,43 @@ version recorded in a target's `.goblin/installed.json` and the source `VERSION`
   bare id with no check cell. `tests/t-extend.sh` proves the loop end to end through the real file:
   a library row off, then on and green, then red under its violation with its remedy, then refused
   when miswritten, then off again.
+- **`gob init --write` leaves day one GREEN.** `installed.json` was emitted by the installer
+  before init merged the proposal's block into AGENTS.md, so IN-02 read drift on the blessed
+  path (`IN-02 drift: AGENTS.md recorded <body> now <merged>`) while a plain install of the same
+  version was green. Init now re-pins the one record row it changed, and the row is rewritten in
+  place (appending a second row emits a duplicate JSON key and the reader keeps the first).
+- **An `--upgrade` never declares a gate the project did not choose, and never prints no-op over
+  a change.** `gob init --write` drops the installer's default `gate_*_cmd` keys on purpose (a
+  gate the config declares must be one the project picked). The installer had no matching rule,
+  so the next upgrade put them back: AGENTS.md changed under a pin, AG-01 went red, and the run
+  still said `no-op: N files unchanged`. The installer now keeps exactly the declared gates,
+  counts a block rewrite as `updated`, and appends the AG-01 row naming itself as the actor.
+  `tests/t-init-upgrade.sh` holds all of it (S1 record+day one, S2 true no-op, S3 counted +
+  recorded rewrite).
+- **A control that pins the current version goes vacuous on the next bump.**
+  `tests/t-install-legacy-skills.sh` wrote its stale fixture with a hardcoded `0.7.8`, so bumping
+  VERSION made the `sed` match nothing, left the record equal to the engine, and turned the
+  guard on the stale-engine clause into a red that looked like a product defect. The fixture now
+  matches any version.
+- **Docs corrected to what the tree measures.** README said `v0.6.0 - stable, 34 rule rows, 23
+  tests`; measured at this release: **32** on-by-default rows, **37** library rows, **30** test
+  scripts. `package.json`'s `files` list shipped three paths that do not exist (`presets/`,
+  `automations/`, `roles.yaml`) - removed, so the published tarball no longer names them - and
+  `scripts.test` now names the one gate this repo runs (`bash tests/run-tests.sh`), so `npm test`
+  is a command instead of a paragraph in the README.
+
+## Unreleased (planned: a ~19-row default core - NOT implemented in this tree)
+
+- **A ~19-row core, with the rest held off by default.** Designed and argued, **not built**: the
+  shape is `verify` running only `IN-01..04`, `HP-01/02/03/05`, `GT-01/02/03`, `FM-01/02`,
+  `SC-01`, `SK-01..04`, `BN-00` plus the `applies_when`-gated bans, with the remaining target
+  rows off by default. This tree does NOT do that: `manifest/enforcement.tsv` carries all 32 rows
+  and a default run executes every target-scope row a fresh install can execute (measured on a
+  throwaway repo at 0.7.8: 23 passed, 5 skipped, 0 library rows touched, 37 library rows held).
+  The library split itself (`enable_lib_row`, `enforcement.local.tsv`, `gob verify --library`) IS
+  shipped and works - what is missing is the default set shrinking. Recorded here instead of
+  leaving a shipped-sounding claim inside release notes.
+
 ## Unreleased (feat/extras-catalogue)
 
 - **`gob extras`: the curated catalogue (the surface is seven verbs).** The catalogue

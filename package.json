@@ -1,6 +1,6 @@
 {
   "name": "@techgoblin/gobstack",
-  "version": "0.7.8",
+  "version": "0.7.9",
   "description": "Agent-discipline toolkit: one verify command, an enforcement matrix, and LIMITS. bash engine, npm shim.",
   "bin": {
     "goblin": "bin/goblin.js",
@@ -16,13 +16,10 @@
   "files": [
     "bin/",
     "manifest/",
-    "presets/",
     "templates/",
     "skills/",
-    "automations/",
     "bans/",
     "docs/",
-    "roles.yaml",
     "VERSION",
     "CHANGELOG.md"
   ],
@@ -34,5 +31,8 @@
     "agent-discipline",
     "enforcement",
     "verification"
-  ]
+  ],
+  "scripts": {
+    "test": "bash tests/run-tests.sh"
+  }
 }

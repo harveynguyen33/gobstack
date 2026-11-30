@@ -20,7 +20,8 @@ or install the CLI globally (it is a CLI, not a library):
 
     npm install -g @techgoblin/gobstack  # gives you the `gob` CLI (`goblin` remains as a legacy alias)
 
-> **Status:** v0.6.0 — stable, 34 rule rows, 23 tests, published as `latest`. Gobstack is Harvey's
+> **Status:** v0.7.9 — stable, 32 rule rows on by default + 37 held in the library, 30 test
+> scripts, published as `latest`. Gobstack is Harvey's
 > personal agent-enhancement layer, built for one owner; the source of truth is this repo, and the
 > npm package tracks it.
 
