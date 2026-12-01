@@ -6,8 +6,9 @@
 
 # gobstack
 
-**An executable rule manifest for AI coding sessions.** One command puts a rule manifest, the
-verifier that runs it, and the config block your agent reads into any repo. Every rule carries a
+**An executable rule manifest for AI coding sessions.** One brief, answered by the agent already
+running in your repo, puts a rule manifest, the verifier that runs it, and the config block your
+agent reads into that repo. Every rule carries a
 runnable check — and a rule nobody can check is **counted out loud**, never asserted.
 
 The gate is vendored into the repo. It needs `bash` and `git`, not gobstack: a repo you initialized
@@ -15,7 +16,7 @@ keeps verifying on a machine where gobstack was never installed, after you chang
 agent or laptop.
 
 [`@techgoblin/gobstack`](https://www.npmjs.com/package/@techgoblin/gobstack) on npm ·
-**v0.7.9** · 32 rules on by default (28 target + 4 source) · 37 more held in the library ·
+**v0.7.10** · 32 rules on by default (28 target + 4 source) · 37 more held in the library ·
 0 advisory · 5 skills · MIT.
 
 ## Why this exists
@@ -32,13 +33,30 @@ lets the change through or it does not, and the agent has to face it before sayi
 the turnstile, plus the third thing most rule sets skip — a count of the rules that are only a sign,
 because pretending they are enforced is how a harness rots quietly.
 
+## Who does what
+
+There is no wizard and no form. The install is a conversation with the coding agent you already run:
+
+| Step | Who | What happens |
+|---|---|---|
+| 1 | **you** | one sentence: *"adopt gobstack in this repo"* |
+| 2 | **your agent** | runs `gob init`, reads the brief, scans `package.json` / routes / tests / CI, decides the first gate command and the feature map, writes `.gob-init-proposal.md` |
+| 3 | **your agent** | runs `gob init --write .gob-init-proposal.md` — the CLI validates and installs; it calls no AI API and scans nothing itself |
+| 4 | **you** | read the gate command it picked and the `AGENTS.md` block, then approve: `gob approve-agents "<reason>"` |
+
+**Do not fill the proposal in yourself, and do not run `gob init` and stop there.** The brief is a prompt
+for a model, not a form for a human: the command only prints, and nothing is installed until an agent has
+answered the brief. If you would rather not read 7 KB of instructions, that is the point — hand them to the
+agent that is already in the repo.
+
 ## Start here — 60 seconds
 
 `init` is the first verb and needs no global install:
 
     npx @techgoblin/gobstack init
-    # prints an AGENT BRIEF: what to scan in this repo, what to decide, and the schema
-    # of the proposal file your agent writes back. --heuristic appends scanned hints.
+    # prints an AGENT BRIEF (7 KB) — what to scan in this repo, what to decide, and the
+    # schema of the proposal file. It is written for your agent to read, not for you:
+    # running it and stopping here installs nothing. --heuristic appends scanned hints.
 
     npx @techgoblin/gobstack init --write .gob-init-proposal.md --yes
     # validates the proposal, then installs: AGENTS.md block, .gob/, HANDOFF.md,

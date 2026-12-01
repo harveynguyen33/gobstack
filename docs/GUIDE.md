@@ -3,7 +3,7 @@
 A step-by-step guide for your first week. **Read this before the README.** The README tells you
 what the pieces are; this tells you what to *do*, in order, and what you should see when it works.
 
-Version: `0.7.9` · Last measured: 2026-11-30 · Every command and every output below was run on a
+Version: `0.7.10` · Last measured: 2026-12-01 · Every command and every output below was run on a
 real repository while writing this guide.
 
 ---
@@ -75,12 +75,17 @@ sentence each in `README.md` (rendered from the glossary table the install ships
 
 You need node ≥ 18 (for the npm shim only), beyond the row above.
 
-**You do *not* need:** network access at verify time, or an agent running — though the `init`
-brief is written for an agent to answer, you can fill the proposal in by hand.
+**You do *not* need:** network access at verify time.
+
+**You *do* need an agent to run `init`, in practice.** The brief is written to be answered by the model
+already running in the repo: it names what to scan, which decisions to justify, and the feature-map
+contract (`FM-01` wants four H2s in a fixed order). Filling the proposal in by hand is possible — the
+schema is printed — but it is a last resort for someone who already knows the format, not the intended
+path. Running `gob init` and stopping there installs nothing: the CLI only prints.
 
 **Get gobstack:**
 
-    npx @techgoblin/gobstack init     # the one-shot path; installs nothing globally
+    npx @techgoblin/gobstack init     # prints the AGENT BRIEF; installs nothing at all
 
 or, if you want the CLI on your PATH:
 
@@ -592,6 +597,10 @@ same way the fleet's own tool reads it. Everything else is line-oriented shell.
 
 ### Install
 
+This binary is **checkout-only**: it is what `gob init --write` calls, and what a maintainer
+runs by hand. If you are adopting gobstack in a repo, your entry point is `gob init`, not this
+command — see §3.
+
     goblin-install --target <dir> [options]
 
     --target <dir>        required; the repo root to install into
@@ -610,8 +619,6 @@ same way the fleet's own tool reads it. Everything else is line-oriented shell.
                           drops back to the core tier and removes the files it no longer covers.
     --list-skills         print the skill library (name, tier, one-line purpose) and exit
     --dry-run             print the plan; write nothing
-    --no-verify           skip the health check (goblin-verify) at the end; the wizard
-                          still installs, and prints the skip notice
     --upgrade             re-install at the current version; report created/updated/unchanged/skipped
     --opt-out <part>      record the part in disabled: so its required checks are skipped
     --uninstall           remove exactly the files in installed.json

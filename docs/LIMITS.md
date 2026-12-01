@@ -448,15 +448,15 @@ the Node the gates ran under.
 51. **`gob init` merges its proposal keys into the `AGENTS.md` gob block itself, not through a
     template.** Install renders the `AGENTS.md` gob block from `templates/AGENTS.md.tmpl` and
     owns it (`put_once`: never rewritten after the first install), and install carries no
-    `--gate`/`--feature-map` flags, because those keys are the project's to edit. The wizard
+    `--gate`/`--feature-map` flags, because those keys are the project's to edit. `gob init --write`
     therefore merges the proposal's first gate (and its `feature_map:`) over the installer's
     default keys right after install renders the file, fail-closed: the gate must read back
     through the engine's own `g_agents_gates` or the run stops. The cost is a second writer for
     exactly those keys: a hand-customised comment placement survives, but a future template
-    change to those lines' shapes must be mirrored in `bin/goblin-init`. The wizard never
+    change to those lines' shapes must be mirrored in `bin/goblin-init`. `gob init --write` never
     rewrites anything outside the declared keys, and a re-run after a hand edit of another line
     leaves that line alone. Recorded as a boundary; the alternative — teaching install
-    wizard-only flags — would put wizard vocabulary into the installer's contract for no gain.
+    init-only flags — would put init vocabulary into the installer's contract for no gain.
 
 52. **`scope:source` and `scope:target` name WHOSE burden a row carries — the framework's or
     the adopting repo's.** `scope:source` is goblin-stack's own proof burden: those rows

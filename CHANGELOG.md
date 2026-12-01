@@ -1,3 +1,18 @@
+## 0.7.10 (docs only: the install is a conversation, not a command you type)
+
+No engine change. The install instructions taught the wrong thing:
+
+- `README.md` — the one-line description said "one command puts a rule manifest … into any repo".
+  It is one *brief*, answered by the agent already running in the repo. New §"Who does what"
+  (you → your agent → your agent → you), and the `init` example now says the brief is written for
+  the agent to read, not for you, and that stopping after it installs nothing.
+- `docs/GUIDE.md` — dropped "you do not need an agent running … you can fill the proposal in by
+  hand" (the opposite of how `init` is meant to be used), corrected "the one-shot path" for a
+  command that installs nothing, marked `goblin-install` as checkout-only with `gob init` as the
+  user surface, and removed the documented `--no-verify` flag, which does not exist in the code.
+- `docs/LIMITS.md` — three "the wizard" references (v2 vocabulary) replaced with
+  `gob init --write`; the README already says there is no wizard.
+
 # Changelog
 
 One line per released version. `goblin-install --upgrade` prints the delta between the
