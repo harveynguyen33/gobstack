@@ -19,7 +19,7 @@
 
 set -uo pipefail
 
-GOBLIN_VERIFY_VERSION="0.7.11"
+GOBLIN_VERIFY_VERSION="0.7.12"
 SELF_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=goblin-lib.sh
 . "$SELF_DIR/goblin-lib.sh"
@@ -30,6 +30,10 @@ LIST=0
 LIBRARY_LIST=0
 SOURCE=""
 VERBOSE=0
+BRIEF=0
+EXPLAIN_ID=""
+BRIEF2_NOTE=""
+BRIEF3_NOTE=""
 # PASS details collapse to (ok) in the default listing; --verbose (or --only, which is a
 # forensic single-row run) restores the full payload line by line.
 if [ "${ONLY:-}" != "" ]; then VERBOSE=1; fi
@@ -41,6 +45,10 @@ goblin-verify — prove a goblin-stack install is still what it says it is.
   --only <id[,id...]>   run only these manifest rows
   --verbose             print every row full-width (the default collapses PASS payloads
                         to a count; FAIL and ADV always print in full)
+  --brief               the one line an agent can act on: PASS <n> · 0 failed · <k> skipped,
+                        or FAIL <n> · <k> skipped plus one line per failing row
+  --explain <ID>        what one row wants: id, title, when it applies, the exact check,
+                        the fix, and the file that owns the row
   --list                list the on-by-default rows and exit
   --library             list the OFF-by-default rows (the library) and exit — each with a
                         one-line purpose and the exact line that turns it on
@@ -56,6 +64,8 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --only)   ONLY="${2:-}"; VERBOSE=1; shift 2 ;;
     --json)   JSON=1; shift ;;
+    --brief)  BRIEF=1; shift ;;
+    --explain) EXPLAIN_ID="${2:-}"; shift 2 ;;
     --list)   LIST=1; shift ;;
     --library) LIBRARY_LIST=1; shift ;;
     --verbose) VERBOSE=1; shift ;;
@@ -64,6 +74,21 @@ while [ $# -gt 0 ]; do
     *) g_err "unknown option: $1"; usage >&2; exit 2 ;;
   esac
 done
+
+if [ "$BRIEF" -eq 1 ] && [ "$JSON" -eq 1 ]; then
+  g_err "--brief and --json are mutually exclusive: --brief is one line for an agent, --json is the full machine payload"
+  exit 2
+fi
+
+# --brief keeps the exit-2 / exit-3 contracts but its FIRST LINE says which, in plain
+# words — no banner, no usage text, no engine footer. The EXIT trap prints it only on
+# a brief 2/3; every non-brief exit and every 0/1 exit print nothing through it.
+trap '_gob_trap_rc=$?
+if [ "${BRIEF:-0}" -eq 1 ] && [ "$_gob_trap_rc" -eq 2 ]; then
+  printf "%s\n" "goblin-verify: could not run — ${BRIEF2_NOTE:-the engine could not be located or the install is not readable}"
+elif [ "${BRIEF:-0}" -eq 1 ] && [ "$_gob_trap_rc" -eq 3 ]; then
+  printf "%s\n" "goblin-verify: ${BRIEF3_NOTE:-the manifest is broken — run without --brief for the detail}"
+fi' EXIT
 
 # ---------------------------------------------------------------- environment --
 for dep in git awk sed grep python3; do
@@ -266,6 +291,69 @@ manifest_check() {
   return $rc
 }
 manifest_check || { g_err "manifest is broken (exit 3)"; exit 3; }
+
+# ---- --explain <ID>: what one row wants --------------------------------------
+# Prints the row's OWN cells — id, title, when it applies, the exact check command, the
+# fix, and the file that owns the row. The fix is the row's own how-to-satisfy text
+# (the if_not_why / replacement cell) when the manifest carries one; otherwise it says
+# the check is the specification — derived from the row, never invented. Unknown ID:
+# one clear error, exit 2, no stack trace.
+explain_row_tsv() { # explain_row_tsv <id> <tsv> <tsv-label>
+  awk -F'\t' -v x="$1" -v label="$3" '
+    $1==x {
+      printf "id:           %s\n", $1
+      printf "title:        %s\n", $3
+      printf "scope:        %s\n", $2
+      printf "applies_when: %s\n", "always — on by default (this manifest carries no when-cell)"
+      if ($5 != "" && $5 != "—") printf "artifact:     %s\n", $5
+      printf "check:        %s\n", $6
+      if ($7 != "" && $7 != "—") printf "fix:          %s\n", $7
+      else printf "fix:          (not recorded — the check above IS the specification)\n"
+      printf "source:       %s (%s)\n", ($2 == "source" ? "source" : "target"), label
+      found=1; exit
+    }
+    END { exit !found }
+  ' "$2"
+}
+if [ -n "$EXPLAIN_ID" ]; then
+  _hit=0
+  if explain_row_tsv "$EXPLAIN_ID" "$MANIFEST" ".gob/manifest/enforcement.tsv"; then _hit=1; fi
+  if [ "$_hit" -eq 0 ] && [ -n "$LIBRARY_FILE" ] && [ -f "$LIBRARY_FILE" ]; then
+    if explain_row_tsv "$EXPLAIN_ID" "$LIBRARY_FILE" ".gob/manifest/library.tsv"; then
+      _hit=1
+      _enable=$(awk -F'\t' -v x="$EXPLAIN_ID" '$1==x {print $8; exit}' "$LIBRARY_FILE")
+      if [ -n "$_enable" ]; then
+        printf 'note:         LIBRARY ROW — off by default, not run by a normal verify.\n'
+        printf 'turn it on:   %s\n' "$_enable"
+      fi
+    fi
+  fi
+  if [ "$_hit" -eq 0 ]; then
+    _bans="$ROOT/.gob/manifest/bans.tsv"
+    [ -f "$_bans" ] || _bans="${GOBLIN_ENGINE:-$SELF_DIR/../..}/manifest/bans.tsv"
+    [ -f "$_bans" ] || _bans="$SELF_DIR/../manifest/bans.tsv"
+    if [ -f "$_bans" ] && awk -F'\t' -v x="$EXPLAIN_ID" 'NR>1 && $1==x {f=1} END{exit !f}' "$_bans"; then
+      awk -F'\t' -v x="$EXPLAIN_ID" '
+        $1==x {
+          printf "id:           %s\n", $1
+          printf "title:        %s\n", $2
+          printf "globs:        %s\n", $3
+          printf "applies_when: %s\n", $9
+          printf "check:        %s\n", $4
+          if ($5 != "" && $5 != "—") printf "fix:          %s\n", $5
+          else printf "fix:          (not recorded — the detection above IS the specification)\n"
+          printf "source:       %s (.gob/manifest/bans.tsv)\n", $8
+          exit
+        }' "$_bans"
+      _hit=1
+    fi
+  fi
+  if [ "$_hit" -eq 0 ]; then
+    g_err "--explain: no row '$EXPLAIN_ID' in the enforcement manifest, the library or the bans table (try: goblin-verify --list, --library)"
+    exit 2
+  fi
+  exit 0
+fi
 
 if [ "$LIST" -eq 1 ]; then
   awk -F'\t' 'NR>1 {printf "%-7s %-7s %-9s %s\n", $1, $2, $4, $3}' "$MANIFEST"
@@ -3232,6 +3320,7 @@ setup_local_override() {
       g_err "local override: '$_id' names a row id with no check."
       g_err "  a local row must carry the full 7-cell line; get it with: gob verify --library"
       g_err "  (an LX-* rule must supply its own check cell - a rule nothing verifies is refused)."
+      BRIEF3_NOTE="a local override is malformed — '$_id' names a row id with no check (see stderr)"
       exit 3
     fi
     IFS=$'\t' read -r _id _scope _rule _eby _art _check _why <<< "$_line"
@@ -3247,6 +3336,7 @@ setup_local_override() {
       g_err "  .gob/manifest/enforcement.tsv nor .gob/manifest/library.tsv."
       g_err "  a local row may only turn on a shipped row (see: gob verify --library) or declare"
       g_err "  an LX-* rule with its own check cell."
+      BRIEF3_NOTE="a local override names no row the engine ships — '$_id' (see stderr)"
       exit 3
     fi
     # a builtin-marker check must have a builtin, or it can never produce a verdict.
@@ -3256,12 +3346,14 @@ setup_local_override() {
         if ! declare -F "$_fn" >/dev/null 2>&1; then
           g_err "local override: '$_id' names a check the engine has no builtin for ($_fn)."
           g_err "  a local row cannot certify a rule nothing verifies."
+          BRIEF3_NOTE="a local override names a check with no builtin — '$_id' (see stderr)"
           exit 3
         fi ;;
       "")
         case "$_eby" in
           advisory) ;;
           *) g_err "local override: '$_id' carries no check and is not advisory - nothing verifies it."
+             BRIEF3_NOTE="a local override verifies nothing — '$_id' has no check (see stderr)"
              exit 3 ;;
         esac ;;
     esac
@@ -3317,6 +3409,8 @@ json_escape() {
 emit() { # id status detail
   if [ "$JSON" -eq 1 ]; then
     JSON_ROWS="$JSON_ROWS{\"id\":\"$(json_escape "$1")\",\"status\":\"$(json_escape "$2")\",\"detail\":\"$(json_escape "$3")\"},"
+  elif [ "$BRIEF" -eq 1 ]; then
+    : # --brief: the summary block after the loop IS the report — no per-row payload lines
   else
     case "$2" in
       PASS) g_pass "$1" "$3" ;;
@@ -3325,6 +3419,21 @@ emit() { # id status detail
       SKIP) g_skip "$1" "$3" ;;
     esac
   fi
+}
+BRIEF_ROWS=""
+brief_row() { # brief_row <id> — the red brief's one line per failing row
+  # <ID> <title> — <the fix, one line>. The fix is the row's own remedy cell; when the
+  # manifest carries none, the row's check command stands in (derived, never invented).
+  local title fix
+  title=$(awk -F'\t' -v x="$1" '$1==x {print $3; exit}' "$RUN_MANIFEST")
+  fix=$(g_remedy "$1")
+  case "$fix" in
+    ""|—*) fix=$(awk -F'\t' -v x="$1" '$1==x {print $6; exit}' "$RUN_MANIFEST") ;;
+  esac
+  [ -n "$fix" ] || fix="(no remedy recorded — the row's check is the specification)"
+  fix=$(printf '%s\n' "$fix" | head -n 1)
+  fix=${fix:0:200}
+  BRIEF_ROWS+=$(printf '  %s %s — %s\n' "$1" "${title:-?}" "$fix")
 }
 
 while IFS=$'\t' read -r id scope rule enforced_by artifact check why; do
@@ -3362,7 +3471,9 @@ while IFS=$'\t' read -r id scope rule enforced_by artifact check why; do
     goblin-verify\ --only\ *)
       fn="check_$(printf '%s' "$id" | tr 'A-Z' 'a-z' | tr '-' '_')"
       if ! command -v "$fn" >/dev/null 2>&1 && ! declare -F "$fn" >/dev/null 2>&1; then
-        BAD=1; emit "$id" FAIL "$rule (no builtin implementation: $fn)"; continue
+        BAD=1; emit "$id" FAIL "$rule (no builtin implementation: $fn)"
+        if [ "$BRIEF" -eq 1 ]; then brief_row "$id"; fi
+        continue
       fi
       detail=$("$fn" 2>&1); rc=$?
       ;;
@@ -3397,10 +3508,12 @@ while IFS=$'\t' read -r id scope rule enforced_by artifact check why; do
 
   case "$rc" in
     0) PASS=$((PASS + 1)); emit "$id" PASS "$detail" ;;
-    1) FAIL=$((FAIL + 1)); emit "$id" FAIL "$detail" ;;
+    1) FAIL=$((FAIL + 1)); emit "$id" FAIL "$detail"
+       if [ "$BRIEF" -eq 1 ]; then brief_row "$id"; fi ;;
     2) ADV=$((ADV + 1));  emit "$id" ADV "$detail" ;;
     3) SKIP=$((SKIP + 1)); emit "$id" SKIP "$detail" ;;
-    *) FAIL=$((FAIL + 1)); emit "$id" FAIL "$detail (exit $rc)" ;;
+    *) FAIL=$((FAIL + 1)); emit "$id" FAIL "$detail (exit $rc)"
+       if [ "$BRIEF" -eq 1 ]; then brief_row "$id"; fi ;;
   esac
   # AG-01's no-record skip is the one skip a CALLER must tell apart from green: `--only AG-01`
   # on a repo with no approval record exits 3 (the card's contract; goblin-bans has the same
@@ -3418,6 +3531,7 @@ if [ -n "$LOCAL_NO_VERDICT" ]; then
   g_err "  a local row's check must be runnable - a command that is not found (127), not"
   g_err "  executable (126), or killed by a signal (137) cannot verify the rule it names."
   g_err "  fix the check cell, or remove the row from .gob/manifest/enforcement.local.tsv."
+  BRIEF3_NOTE="a local check could not execute, so it produced no verdict (see stderr)"
   exit 3
 fi
 
@@ -3426,6 +3540,15 @@ if [ "$JSON" -eq 1 ]; then
   [ -n "$LIBRARY_FILE" ] && _lib_n=$(awk -F'\t' 'NR>1 && $1!="" {n++} END{print n+0}' "$LIBRARY_FILE")
   printf '{"root":"%s","passed":%d,"failed":%d,"advisory":%d,"skipped":%d,"library":%d,"rows":[%s]}\n' \
     "$(json_escape "$ROOT")" "$PASS" "$FAIL" "$ADV" "$SKIP" "$_lib_n" "${JSON_ROWS%,}"
+elif [ "$BRIEF" -eq 1 ]; then
+  # --brief: the one line an agent can act on. No banner, no per-row payload, no
+  # mascot, no engine footer — the summary above the fold is the whole report.
+  if [ "$FAIL" -gt 0 ] || [ "$BAD" -eq 1 ]; then
+    printf 'goblin-verify: FAIL %d · %d skipped\n' "$FAIL" "$SKIP"
+    printf '%s' "$BRIEF_ROWS"
+  else
+    printf 'goblin-verify: PASS %d · 0 failed · %d skipped\n' "$PASS" "$SKIP"
+  fi
 else
   printf '      %d passed, %d failed, %d advisory, %d skipped\n' "$PASS" "$FAIL" "$ADV" "$SKIP"
   # Day-one framing: a fresh clone is not your debt. One banner line, after the
@@ -3547,5 +3670,8 @@ if [ "$FAIL" -gt 0 ] || [ "$BAD" -eq 1 ]; then exit 1; fi
 # The adoption skip, surfaced: AG-01 skipped and nothing else ran (the `--only AG-01` shape)
 # is exit 3 — "not policed yet", distinguishable from a green 0 by a script running the gate.
 # A full run that skips AG-01 still exits 0 (a default install verifies green).
-if [ "$AG01_SKIP" -eq 1 ] && [ "$PASS" -eq 0 ] && [ "$FAIL" -eq 0 ]; then exit 3; fi
+if [ "$AG01_SKIP" -eq 1 ] && [ "$PASS" -eq 0 ] && [ "$FAIL" -eq 0 ]; then
+  BRIEF3_NOTE="not policed yet — AG-01 has no approval record (the 'not red, not green' exit)"
+  exit 3
+fi
 exit 0

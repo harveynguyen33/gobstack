@@ -3,7 +3,7 @@
 A step-by-step guide for your first week. **Read this before the README.** The README tells you
 what the pieces are; this tells you what to *do*, in order, and what you should see when it works.
 
-Version: `0.7.11` · Last measured: 2026-12-01 · Every command and every output below was run on a
+Version: `0.7.12` · Last measured: 2026-12-01 · Every command and every output below was run on a
 real repository while writing this guide.
 
 ---
@@ -493,7 +493,7 @@ same commands are available outside any repo through the npm CLI: `gob init` /
     gob mcp                                  # the MCP stdio server (three tools, local only)
 
     gob approve-agents "<reason>" [--approver <name>]  # record who approved AGENTS.md (AG-01)
-    .gob/bin/goblin-verify [--only <id[,id...]>] [--json] [--list]
+    .gob/bin/goblin-verify [--only <id[,id...]>] [--brief] [--json] [--list] [--library] [--explain <id>] [--verbose] [--source <path>]
     .gob/bin/goblin-bans           # run the ban list
     gob uninstall --target <dir>             # the uninstall job
     goblin-install --target <dir> --re-pin   # the deliberate re-pin (from the checkout/install tree)
@@ -515,6 +515,20 @@ or, committed with the repo so every teammate's agent picks it up: `gob init --w
 repo-root `.mcp.json` registration is opt-in since the v3 enhance layer: a plain `--write` prints
 `no .mcp.json written` and names the flag — it never creates one behind your back. It is
 ask-once, and never overwrites a `.mcp.json` you customized.
+
+### The hooks surface (no MCP needed)
+
+The same idea, wired the other way: `gob init` registers the gate as agent-host hooks, so the
+agent runs `.gob/bin/goblin-verify --brief` at session start and at the end of every turn — no
+MCP client in the middle. Claude Code: `SessionStart` + `Stop` in `.claude/settings.json`; a red
+gate makes the `Stop` hook exit 2, which per the vendor doc
+(https://docs.claude.com/en/docs/claude-code/hooks) blocks completion and hands the brief line to
+the model as the reason. Cursor: `sessionStart` + `stop` in `.cursor/hooks.json`
+(`"version": 1`, https://cursor.com/docs/hooks); the doc's blocking statement covers permission
+hooks, so `stop` is registered but NOT claimed to gate. The hook files are written only when
+`.claude/` / `.cursor/` already exists (the installer never creates a vendor directory), merged
+into whatever is already there (your own entries stay), idempotent, and removable —
+`gob uninstall` strips only the entries recorded in `.gob/manifest/hooks.tsv`.
 
 ### The 5-skill payload
 

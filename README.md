@@ -165,14 +165,26 @@ keeps the other 31 honest.
 | command | what it does |
 |---|---|
 | `gob init` | print the AGENT BRIEF + proposal schema; `--write <proposal> [--yes]` validates and installs; `--heuristic` appends scanned hints; `--target <dir>`, `--dry-run`, `--list-skills`, `--skills all\|<names>` |
-| `gob verify` | run the matrix: `PASS`/`FAIL`/`SKIP` per row, remedy line on every FAIL; `--only <id[,id...]>`, `--json`, `--list`, `--library`, `--verbose`, `--source <path>` |
+| `gob verify` | run the matrix: `PASS`/`FAIL`/`SKIP` per row, remedy line on every FAIL; `--only <id[,id...]>`, `--brief` (one agent-actionable line, no payloads), `--explain <id>` (what a row wants, from the manifest), `--json`, `--list`, `--library`, `--verbose`, `--source <path>` |
 | `gob bans` | run the ban list — per-pattern red lines over the source tree |
 | `gob approve-agents "<reason>"` | record who approved the current `AGENTS.md`: date · sha256 · approver · reason in `.gob/agents.approved`; `AG-01` reds when the file changes with no approval |
 | `gob mcp` | serve the harness to your coding agent over MCP stdio: 3 tools, local only |
 | `gob uninstall --target .` | remove exactly what an install wrote, byte-exactly, from the recorded preimages |
 
 Exit codes: `0` pass · `1` a check failed · `2` could not run · `3` the manifest is broken (`--only AG-01`
-with no approval record is also 3: not policed yet, not red).
+with no approval record is also 3: not policed yet, not red). `--brief` keeps the same codes and
+shrinks the output to the one line an agent can act on: green `goblin-verify: PASS <n> · 0 failed ·
+<k> skipped`; red the `FAIL <n>` count plus one `<ID> <title> — <fix>` line per failing row.
+
+The install also wires the agent-driven surface — the gate runs inside the agent's session, not
+only when you type. `gob init` writes hooks into the files your agent host already reads, and only
+when the host's directory already exists (it never creates one): Claude Code gets `SessionStart` +
+`Stop` in `.claude/settings.json` (a red gate makes the `Stop` hook exit 2, which per the vendor doc
+blocks completion with the brief line as the reason), and Cursor gets `sessionStart` + `stop` in
+`.cursor/hooks.json` (`"version": 1`; the vendor doc's blocking statement covers permission hooks,
+so `stop` is registered but not claimed as gating — the conservative reading). Every hook runs
+`.gob/bin/goblin-verify --brief`. Files are merged, never replaced — your own entries stay — and
+`gob uninstall` removes only the entries the installer wrote (recorded in `.gob/manifest/hooks.tsv`).
 
 `goblin` stays as a legacy alias for every command; new docs and commands use `gob`.
 
@@ -244,7 +256,7 @@ control for its own rules: `tests/t-verify-red.sh` carries 161 over 66 target ro
 46 `expect_green` call sites — and every control has to be made to go RED on the pre-change tree and
 GREEN after it.
 
-    bash tests/run-tests.sh          # 30 test scripts, including t-verify-red.sh
+    bash tests/run-tests.sh          # 33 test scripts, including t-verify-red.sh
 
 This is **not a CI product: nothing is installed under `.github/`**, ever — the required-check list and the
 bypass switch live on the forge, where no repo can read them.

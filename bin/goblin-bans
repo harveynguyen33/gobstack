@@ -41,7 +41,7 @@
 
 set -uo pipefail
 
-GOBLIN_BANS_VERSION="0.7.11"
+GOBLIN_BANS_VERSION="0.7.12"
 SELF_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=goblin-lib.sh
 . "$SELF_DIR/goblin-lib.sh"
@@ -168,6 +168,34 @@ package_dep() {
 #   * a GLOB list — at least one REAL file in the repo matches any glob (globstar; the harness's
 #     own .gob/.hermes dirs are excluded so a ban cannot claim applicability from the payload
 #     goblin-stack itself wrote).
+# glob_hit <glob> — does any path under $ROOT match the glob? Needs no shell option.
+# find prints every path (files AND directories, dotfiles included); bash `case` matches
+# the pattern. In case-pattern context `*` already matches `/`, so a mid-pattern `**`
+# crosses directories for free; the second alternative rewrites a leading `**/` to
+# nothing so globstar's "`**/` can match zero directories" keeps matching a top-level
+# file (`**/*.ts` still sees src/x.ts as well as a/b/c/x.ts). Prunes keep the old
+# exclusions. Returns 2 when the traversal itself could not run: that is an ERROR,
+# never an applicability answer.
+glob_hit() { # glob_hit <glob>
+  local g="$1" f rc=1
+  _GOB_FIND_TMP="${TMPDIR:-/tmp}/gob-bans-find.$$"
+  if ! ( cd "$ROOT" 2>/dev/null && find . \
+        \( -name .git -o -name .gob -o -name .hermes -o -name node_modules \) -prune \
+        -o -print ) > "$_GOB_FIND_TMP" 2>/dev/null; then
+    rm -f "$_GOB_FIND_TMP"
+    return 2
+  fi
+  while IFS= read -r f; do
+    f="${f#./}"
+    [ -n "$f" ] || continue
+    case "$f" in
+      $g|${g/\*\*\//}) rc=0; break ;;
+    esac
+  done < "$_GOB_FIND_TMP"
+  rm -f "$_GOB_FIND_TMP"
+  return "$rc"
+}
+
 applies() {
   local cell="$1" g
   APPLIES_WHY=""
@@ -185,21 +213,32 @@ applies() {
       fi
       return 1 ;;
   esac
+  # Glob traversal without shell options (E5): `shopt -s globstar` does not exist on Bash 3.2
+  # (macOS default) — the option errors, the glob stops recursing, nothing matches, and a
+  # broken setup was reported as SKIP "not applicable: no file matches". find needs no option:
+  # it walks every directory, dotfiles included, and the prunes keep the old exclusions
+  # (.git/ .gob/ .hermes/ node_modules/) intact. A traversal that cannot run is an ERROR,
+  # never an applicability answer (glob_hit returns 2; the row reports ERROR and the run exits 3).
   for g in $cell; do
-    ( cd "$ROOT" 2>/dev/null || exit 1
-      shopt -s globstar nullglob dotglob
-      for f in $g; do
-        case "$f" in .git/*|.gob/*|.hermes/*|*/node_modules/*) continue ;; esac
-        [ -e "$f" ] && exit 0
-      done
-      exit 1 ) && return 0
+    case "$g" in
+      *'*'*) ;;
+      *) # a plain path word (no glob metachar): the old glob matched the path itself
+         if [ -e "$ROOT/$g" ]; then return 0; fi
+         continue ;;
+    esac
+    glob_hit "$g"; rc=$?
+    case "$rc" in
+      0) return 0 ;;
+      2) APPLIES_WHY="ERROR: the file traversal could not run (applies_when: $g) - a broken setup is never \"not applicable\""
+         return 2 ;;
+    esac
   done
   APPLIES_WHY="not applicable: no file matches applies_when: $cell"
   return 1
 }
 
 # ---- run ---------------------------------------------------------------------
-PASS=0; FAIL=0; SKIP=0; SEL=0
+PASS=0; FAIL=0; SKIP=0; SEL=0; TRAVERSAL_ERRORS=0
 while IFS=$'\t' read -r id ban globs detect replacement escape reviewer source applies_when; do
   [ "$id" = "id" ] && continue
   [ -n "$id" ] || continue
@@ -215,7 +254,15 @@ while IFS=$'\t' read -r id ban globs detect replacement escape reviewer source a
   # applies_when self-selects the ban: a ban whose cell does not select it is reported
   # NOT APPLICABLE (a SKIP with that reason), never silently green. applies() sets APPLIES_WHY
   # to the reason (glob form: no matching file; predicate form: package.json does not name the dep).
-  if ! applies "$applies_when"; then
+  if applies "$applies_when"; then : applied
+  else
+    arc=$?
+    if [ "$arc" -eq 2 ]; then
+      # traversal failure: an ERROR row and exit 3 at the end — fail closed, never "not applicable"
+      FAIL=$((FAIL + 1)); TRAVERSAL_ERRORS=$((TRAVERSAL_ERRORS + 1))
+      g_fail "$id" "$ban ($APPLIES_WHY)"
+      continue
+    fi
     SKIP=$((SKIP + 1)); g_skip "$id" "$ban ($APPLIES_WHY)"
     continue
   fi
@@ -257,6 +304,12 @@ while IFS=$'\t' read -r id ban globs detect replacement escape reviewer source a
 done < "$BANS"
 
 printf '      %d passed, %d failed, %d skipped\n' "$PASS" "$FAIL" "$SKIP"
+if [ "$TRAVERSAL_ERRORS" -gt 0 ]; then
+  # ABOVE the FAIL exit: a broken traversal is an ERROR (3), not a red run (1) —
+  # exit 1 would bury a setup failure inside an ordinary verdict
+  g_err "goblin-bans: the file traversal failed on $TRAVERSAL_ERRORS row(s) - a broken setup is an ERROR, not \"not applicable\" (exit 3)"
+  exit 3
+fi
 [ "$FAIL" -gt 0 ] && exit 1
 if [ "$SEL" -eq 1 ] && [ "$SKIP" -eq 1 ]; then exit 3; fi
 exit 0

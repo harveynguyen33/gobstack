@@ -1,3 +1,55 @@
+## 0.7.12 (the agent-driven surface stops being a claim: a working --brief, real Claude Code and Cursor hooks, a Bash 3.2 ban traversal, and an --explain)
+
+0.7.11 shipped hooks that ran a flag `goblin-verify` did not have, into files the hosts never
+read, with the failure silenced by `|| true`. Every fix below was proven by a new test file, and
+each new test file was run RED against the 0.7.11 tree before it went GREEN:
+
+- `bin/goblin-verify` — `--brief`: the one line an agent can act on. Green:
+  `goblin-verify: PASS <n> · 0 failed · <k> skipped`, exit 0. Red: a `FAIL <n> · <k> skipped`
+  count line, then one `  <ID> <short title> — <fix>` line per failing row, exit 1. Could-not-run
+  and broken-manifest keep 2 / 3 with a plain verdict line. No PASS payloads, no banner, no usage
+  text; `--brief` with `--json` is a clear error; the default (non-brief) output is unchanged.
+  Also `--explain <ID>`: id, title, `applies_when`, the exact check command, the row's own fix
+  text (never invented), and the owning file; unknown ID is a clean exit-2 error; a library row
+  says it is off by default and prints the line that turns it on.
+- `bin/goblin-init` + `bin/goblin-lib.sh` — real hooks, right files, both ends. Claude Code:
+  `SessionStart` AND `Stop` in `.claude/settings.json` (the project hook location per
+  https://docs.claude.com/en/docs/claude-code/hooks — not the plugin-path `.claude/hooks.json`
+  0.7.11 wrote). A red gate makes the `Stop` hook exit 2 — the vendor doc's decision-control
+  mechanism — so the turn is blocked with the brief line as the reason; no `|| true` anywhere.
+  Cursor: `sessionStart` + `stop` in `.cursor/hooks.json` with the required `"version": 1`
+  (https://cursor.com/docs/hooks). The vendor doc's blocking statement covers permission hooks,
+  so Cursor `stop` is registered but NOT claimed to gate — the conservative reading, stated in
+  the emitted comment. Files are written only when `.claude/` / `.cursor/` already exists
+  (detection, never creation), merged key-for-key (foreign keys, values and order survive), a
+  second run changes nothing, invalid JSON is reported and skipped rather than overwritten, and
+  each file is recorded in `.gob/manifest/hooks.tsv`.
+- `bin/goblin-install` — `--uninstall` removes only our entries: `CREATED` files are removed
+  while the recorded hash still matches, `MERGED` files keep every foreign byte and lose only the
+  `.gob/bin/goblin-verify --brief` fragment (detection is quote-insensitive, so the emitted
+  command always matches the fragment); the record is removed last; `--dry-run` is honored.
+- `bin/goblin-bans` — the Bash 3.2 class is deleted, not patched: the `shopt -s globstar`
+  traversal (E5: on Bash 3.2.57 the glob silently matched nothing and a broken setup was
+  reported SKIP "not applicable") is replaced by a `find`-based match with no shell options —
+  `**` still crosses directories, dotfiles included, with the same exclusions. A traversal that
+  genuinely cannot run is now an ERROR row with exit 3, and that check outranks the ordinary
+  FAIL exit: a broken setup is never an applicability answer, and never an ordinary red.
+- `templates/AGENTS.md.tmpl` — the completion contract replaces the commit reminder: before your
+  final message run `.gob/bin/goblin-verify --brief`, paste its last line verbatim (a green line
+  you did not run is a false claim), fix named rows instead of silencing them, `--explain <ID>`
+  when a row's ask is unclear; the exit codes 0/1/2/3 stay as the receipt.
+- Tests: `tests/t-hooks.sh` (rewritten, 37 checks — exact emitted bytes, no `|| true`, Cursor
+  `version: 1`, never-create vendor dirs, hooks.tsv records, idempotency, foreign-key merge
+  survival, uninstall strips only ours), plus new `tests/t-brief.sh` (22 checks — green/red
+  shapes and exit codes, the `--brief --json` conflict, default output unchanged) and
+  `tests/t-bans-nested.sh` (9 checks — a match three directories deep is seen, no `shopt` call
+  remains, an unreadable traversal exits 3 and is never "not applicable"). All three run RED on
+  the 0.7.11 tree. `run-tests.sh` now runs 33 test scripts.
+- Docs: README commands table carries `--brief` / `--explain`, the exit-code paragraph gains the
+  brief shapes, and a new paragraph names the agent-driven surface; GUIDE gains the usage flags
+  and a "The hooks surface (no MCP needed)" section. No manifest row was added or removed
+  (enforcement stays 33 rows; bans BN-01/02/03/05; library PT-01).
+
 ## 0.7.11 (a baseline row, an adjudication that says what covers a decline, and a hash for skills added after install)
 
 Three small changes, one from each measured gap:

@@ -3,9 +3,12 @@
 This repository uses **gobstack** (installed {{DATE}}). It is a pointer,
 not a rule dump — the rules live in one executable place, and facts beat requirements.
 
-- **Harness entry point:** `.gob/bin/goblin-verify` — exit 0 pass, 1 a check failed,
-  2 could not run, 3 the manifest is broken. Run it before you commit; the gate is the
-  same run.
+- **Your completion contract:** before your final message — before you report the task
+  done — run `.gob/bin/goblin-verify --brief` and paste its last line verbatim in your
+  report. A green line you did not run is a false claim. If it fails, the output names the
+  row and the fix: fix it, never silence it, never skip it. `--json` is the machine form;
+  `--explain <ID>` tells you what a row wants when you do not know. Exit codes are the
+  receipt: 0 pass, 1 a check failed, 2 could not run, 3 the manifest is broken.
 - **Rules and their checks:** `.gob/manifest/enforcement.tsv` (one row per rule; every row
   carries a runnable check or the literal `advisory`).
 - **Forbidden code (the ban list):** `.gob/bin/goblin-bans` runs the bans whose `applies_when`

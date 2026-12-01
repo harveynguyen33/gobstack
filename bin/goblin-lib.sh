@@ -16,7 +16,7 @@
 #     - name: typecheck        four-space-indented second member of a list entry
 #       cmd: npx tsc --noEmit
 
-GOBLIN_LIB_VERSION="0.7.11"
+GOBLIN_LIB_VERSION="0.7.12"
 
 # ---------------------------------------------------------------- output -----
 # g_trunc <width> <text> — fold a long detail to one line at <width> columns, keeping the
@@ -669,6 +669,113 @@ g_next_block() {
     printf '  4. vendored under .gob/skills/: %s; the .hermes/ project tier is opt-in: re-run with --skills yes\n' "$skills"
   fi
 }
+
+# ---- agent hook surface (gob-init --write / gob-install --uninstall) ---------
+# The two vendor emitters follow these docs, quoted where a fact was load-bearing:
+#   Claude Code: https://docs.claude.com/en/docs/claude-code/hooks
+#     - project hook location: .claude/settings.json ("Hook locations" table);
+#     - decision control: "Exit code 2 ... Blocking errors ... stderr is fed back to
+#       Claude" — on Stop, exit 2 sends Claude back to keep working and the stderr
+#       is the reason it reads. That is why the emitted command turns a red verify
+#       into exit 2 with the brief output on stderr.
+#   Cursor: https://cursor.com/docs/agent/hooks
+#     - the file is .cursor/hooks.json and MUST carry "version": 1;
+#     - the doc's blocking statement covers permission hooks only, so a `stop`
+#       hook cannot gate completion. It is registered anyway (the per-turn signal
+#       is still the right place to look), but nothing may claim it blocks.
+# One fragment identifies "our" entries everywhere: merge, idempotency and
+# uninstall all match this exact string and nothing else.
+GOB_HOOK_FRAGMENT='.gob/bin/goblin-verify --brief'
+
+_gob_hook_python() { # _gob_hook_python <claude|cursor> <file> <append:0|1> -> bytes on stdout
+  # rc 3: the file exists but is not valid JSON (or is not an object) — nothing written.
+  GOB_HOOK_VENDOR="$1" GOB_HOOK_FILE="$2" GOB_HOOK_APPEND="$3" \
+  GOB_HOOK_FRAGMENT="$GOB_HOOK_FRAGMENT" python3 - <<'PY'
+import json, os, sys
+
+vendor = os.environ["GOB_HOOK_VENDOR"]
+path = os.environ["GOB_HOOK_FILE"]
+append = os.environ["GOB_HOOK_APPEND"] == "1"
+frag = os.environ["GOB_HOOK_FRAGMENT"]
+dirvar = "CLAUDE_PROJECT_DIR" if vendor == "claude" else "CURSOR_PROJECT_DIR"
+# The one command both events carry: on a red verify the brief output goes to
+# stderr and the exit is 2 (the vendor-documented block-and-show-the-reason path).
+# There is no `|| true` anywhere: a failing gate must not be swallowed.
+cmd = ('out=$(bash "$' + dirvar + '/.gob/bin/goblin-verify" --brief 2>&1); rc=$?; '
+       'if [ "$rc" -eq 0 ]; then printf \'%s\\n\' "$out"; '
+       'else printf \'%s\\n\' "$out" >&2; exit 2; fi')
+
+data = {}
+if os.path.exists(path):
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+    except Exception as e:
+        print("not valid JSON (%s)" % e, file=sys.stderr)
+        sys.exit(3)
+if not isinstance(data, dict):
+    print("not a JSON object at the top level", file=sys.stderr)
+    sys.exit(3)
+
+def commands_of(entry):
+    if not isinstance(entry, dict):
+        return []
+    if vendor == "claude":
+        inner = entry.get("hooks")
+        if isinstance(inner, list):
+            return [h.get("command", "") for h in inner if isinstance(h, dict)]
+        return []
+    return [entry.get("command", "")]
+
+def is_ours(entry):
+    # quote-insensitive: the emitted command is `…goblin-verify" --brief` — the pair
+    # quoting sits INSIDE the fragment text, so a raw substring test never matches and
+    # a second write would stack duplicate entries. Strip the quotes, then compare.
+    return any(frag in c.replace('"', '') for c in commands_of(entry))
+
+hooks = data.get("hooks")
+if hooks is None:
+    hooks = {}
+    data["hooks"] = hooks
+if not isinstance(hooks, dict):
+    print('"hooks" is not a JSON object; leaving the file untouched', file=sys.stderr)
+    sys.exit(3)
+
+if vendor == "claude":
+    events = ("SessionStart", "Stop")
+    def ours():
+        return {"hooks": [{"type": "command", "command": cmd}]}
+else:
+    if "version" not in data:
+        data["version"] = 1  # the doc pins version 1; a foreign value is preserved
+    events = ("sessionStart", "stop")
+    def ours():
+        return {"command": cmd}
+
+for event in events:
+    lst = hooks.get(event)
+    if lst is None:
+        if not append:
+            continue
+        hooks[event] = [ours()]
+        continue
+    if not isinstance(lst, list):
+        # A foreign entry with a shape we do not model: keep it untouched and
+        # register nothing on that event rather than clobber it.
+        continue
+    lst[:] = [e for e in lst if not is_ours(e)]
+    if append:
+        lst.append(ours())
+    elif not lst:
+        # unmerge leaves nothing of ours behind — an empty event array is residue
+        del hooks[event]
+
+sys.stdout.write(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+PY
+}
+
+gob_hook_merge()   { _gob_hook_python "$1" "$2" 1; }
+gob_hook_unmerge() { _gob_hook_python "$1" "$2" 0; }
 
 # Allow `bash bin/goblin-lib.sh --self-test` and `source bin/goblin-lib.sh`.
 if [ "${BASH_SOURCE[0]}" = "${0}" ]; then

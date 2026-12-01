@@ -82,7 +82,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-for dep in git awk sed grep; do
+for dep in git awk sed grep python3; do
   command -v "$dep" >/dev/null 2>&1 || { g_err "missing dependency: $dep"; exit 2; }
 done
 [ -f "$SRC/VERSION" ] || { g_err "no VERSION at $SRC — is this a gobstack checkout?"; exit 2; }
@@ -117,49 +117,76 @@ do_mcp_config() {
   return 0
 }
 
-# The agent hooks payload (v3 enhance layer): the verify/init surface lands in a vendor
-# hooks file the agent ALREADY reads — written into an EXISTING .claude/ or .cursor/
+# The agent hooks payload (v3 enhance layer): the verify gate lands in a vendor hooks
+# file the agent ALREADY reads — merged inside an EXISTING .claude/ or .cursor/
 # directory only (DETECTION, never creation: creating the vendor dir is how an installer
 # becomes malware-shaped; a repo with neither dir simply gets no hooks, named out loud).
-# The snippet's sha256 is recorded next to .mcp.json's own preimage clause, in
-# .gob/manifest/hooks.tsv; --uninstall removes a hook ONLY when the file on disk still
-# hashes to the recorded value — a snippet the project edited is the project's.
+#   Claude Code: .claude/settings.json — the vendor's documented PROJECT hook location
+#     (.claude/hooks.json is a plugin path the host never loads). Registered on
+#     SessionStart AND Stop. https://docs.claude.com/en/docs/claude-code/hooks — its
+#     decision-control section: on Stop, exit code 2 blocks the turn and stderr is the
+#     reason Claude reads. A red verify therefore stops the agent with the failing row
+#     in view. There is no `|| true` anywhere: a failing gate must not be swallowed.
+#   Cursor: .cursor/hooks.json with "version": 1 (the reader refuses the file without
+#     it). Registered on sessionStart AND stop. https://cursor.com/docs/agent/hooks —
+#     its blocking statement covers permission hooks only, so `stop` cannot gate
+#     completion; it is registered anyway for the per-turn visibility, and nothing
+#     here claims it blocks.
+# Merge semantics: an entry is OURS only when its command carries $GOB_HOOK_FRAGMENT
+# (defined in goblin-lib.sh); every other key, entry and value is preserved as-is.
+# .gob/manifest/hooks.tsv records one row per hook file: whether we CREATED the file
+# or MERGED into it --uninstall removes a created file only while it still hashes to
+# the recorded value (a snippet the project edited is the project's), and otherwise
+# strips just our fragment, leaving the rest of the file byte-identical.
 HOOKS_TSV=".gob/manifest/hooks.tsv"
-hook_entry() { # hook_entry <vendor> <relfile> <bytes> -> vendor<TAB>rel<TAB>sha256
+hook_entry() { # hook_entry <vendor> <relfile> <bytes> <origin> -> vendor<TAB>rel<TAB>sha<TAB>origin
   # The hash is of the FILE AS WRITTEN (printf '%s\n' appends a newline), so the recorded
   # value is the one g_sha256_file computes at uninstall time — never hash one form and
   # check the other.
   local tmp; tmp=$(mktemp) && printf '%s\n' "$3" > "$tmp" && \
-    printf '%s\t%s\t%s\n' "$1" "$2" "$(g_sha256_file "$tmp")" && rm -f "$tmp"
+    printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$(g_sha256_file "$tmp")" "$4" && rm -f "$tmp"
 }
-write_hook_file() { # write_hook_file <relpath> <bytes> — ask-once, like .mcp.json
-  local f="$TARGET/$1"
-  if [ -f "$f" ]; then
-    if [ "$(cat "$f")" = "$2" ]; then
-      g_info "gob init: $1 already carries the generated hooks (left as is)"
-      return 0
+write_hook_file() { # write_hook_file <vendor> <relpath> — merge into what exists, never clobber
+  # NB: `local rel="$2" f="$TARGET/$rel"` on one line expands $rel BEFORE local assigns it
+  # (set -u makes that fatal) — the declarations stay on separate lines.
+  local vendor="$1" rel="$2" bytes
+  local f="$TARGET/$rel"
+  if ! bytes=$(gob_hook_merge "$vendor" "$f"); then
+    # rc 3 from the helper: the parse problem is already printed. Skip, do not clobber;
+    # the hook STEP fails but the install itself does not.
+    g_err "gob init: left $rel untouched — fix it and re-run to register the gate"
+    return 1
+  fi
+  if [ ! -f "$f" ]; then
+    printf '%s\n' "$bytes" > "$f" || { g_err "could not write $f"; return 1; }
+    HOOK_ENTRIES+="$(hook_entry "$vendor" "$rel" "$bytes" created)"$'\n'
+    if [ "$vendor" = claude ]; then
+      g_info "wrote $rel (verify gate: SessionStart + Stop — a red verify blocks the turn)"
+    else
+      g_info "wrote $rel (verify surface: sessionStart + stop — per the vendor doc stop cannot block)"
     fi
-    g_info "kept $1 (not the generated hooks: a hook file you customized stays)"
     return 0
   fi
-  printf '%s\n' "$2" > "$f" || { g_err "could not write $f"; return 1; }
-  g_info "wrote $1 (gobstack hooks: the verify surface reachable inside the agent session)"
+  if [ "$(cat "$f")" = "$bytes" ]; then
+    g_info "gob init: $rel already carries the generated hooks (left as is)"
+  else
+    printf '%s\n' "$bytes" > "$f" || { g_err "could not write $f"; return 1; }
+    g_info "merged hooks into $rel (foreign keys and entries kept)"
+  fi
+  HOOK_ENTRIES+="$(hook_entry "$vendor" "$rel" "$bytes" merged)"$'\n'
   return 0
 }
 do_hooks() {
-  local claude="$TARGET/.claude" cursor="$TARGET/.cursor" wrote=0 entries="" rc=0
-  # Claude Code: the vendor's documented hooks file (hooks/SessionStart, command type).
+  local claude="$TARGET/.claude" cursor="$TARGET/.cursor" wrote=0 rc=0
+  HOOK_ENTRIES=""
+  # Claude Code: the vendor's documented project hook location (see above), both ends.
   if [ -d "$claude" ]; then
-    local bytes='{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"bash .gob/bin/goblin-verify --brief || true"}]}]}}'
-    write_hook_file ".claude/hooks.json" "$bytes" || rc=1
-    entries+="$(hook_entry claude .claude/hooks.json "$bytes")"$'\n'
+    write_hook_file claude ".claude/settings.json" || rc=1
     wrote=1
   fi
-  # Cursor: the same snippet in the shape its hooks reader documents (sessionStart).
+  # Cursor: the shape its hooks reader documents (version 1, sessionStart + stop).
   if [ -d "$cursor" ]; then
-    local bytes='{"hooks":{"sessionStart":[{"command":"bash .gob/bin/goblin-verify --brief || true"}]}}'
-    write_hook_file ".cursor/hooks.json" "$bytes" || rc=1
-    entries+="$(hook_entry cursor .cursor/hooks.json "$bytes")"$'\n'
+    write_hook_file cursor ".cursor/hooks.json" || rc=1
     wrote=1
   fi
   [ "$wrote" -eq 1 ] || { g_info "no .claude/ or .cursor/ directory at $TARGET — no hooks written (gobstack creates no vendor directory; the MCP registration is the --with-mcp-config opt-in)"; return 0; }
@@ -169,8 +196,8 @@ do_hooks() {
     g_info "kept $HOOKS_TSV (a hook record already exists)"
   else
     mkdir -p "$TARGET/.gob/manifest"
-    { printf 'vendor\tfile\tsha256\n'; printf '%s' "$entries"; } > "$rec" || { g_err "could not write $HOOKS_TSV"; return 1; }
-    g_info "recorded $HOOKS_TSV (the hash --uninstall checks before removing a hook)"
+    { printf 'vendor\tfile\tsha256\torigin\n'; printf '%s' "$HOOK_ENTRIES"; } > "$rec" || { g_err "could not write $HOOKS_TSV"; return 1; }
+    g_info "recorded $HOOKS_TSV (what --uninstall checks before removing a hook)"
   fi
   return $rc
 }
@@ -215,7 +242,7 @@ Notes:
      A repo with no committed file to map REFUSES — commit at least one file, then run again.
    - The repo-root .mcp.json registration is OPT-IN: add --with-mcp-config to the
      --write line. Without it the install writes no registration; it DOES write the
-     agent hooks (.claude/hooks.json / .cursor/hooks.json) into existing vendor dirs.
+     agent hooks (.claude/settings.json / .cursor/hooks.json) into existing vendor dirs.
 
 == EXTERNAL CATEGORIES (adjudication — do this before writing the proposal) =====
 
@@ -604,7 +631,11 @@ cp -R "$STAGE/$MAPDIR_REL/." "$TARGET/$MAPDIR_REL/" 2>/dev/null \
 if [ "$WITH_MCP" -eq 1 ]; then
   do_mcp_config || exit 1
 fi
-do_hooks || exit 1
+# The hook step is allowed to fail without failing the install (an unreadable or
+# invalid vendor file is named, left untouched, and skipped): report, continue.
+if ! do_hooks; then
+  g_info "gob init: the hook step reported a problem above (the install itself is fine)"
+fi
 
 # ------------------------------------------------- AG-01's first record --------
 # A fresh install is green on day one: `gob init --write` records an approval of the
