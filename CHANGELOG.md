@@ -1,3 +1,23 @@
+## 0.7.11 (a baseline row, an adjudication that says what covers a decline, and a hash for skills added after install)
+
+Three small changes, one from each measured gap:
+
+- `manifest/categories.tsv` — a baseline row: `core-skills` / `gobstack core tier` names the 5 skills
+  init always vendors plus the default enforcement rows, so the table reads "what you always have" +
+  "what you may add". The header now states the rule: a `gobstack core tier` row is the baseline and
+  is NOT adjudicated; every other row is optional and must be adjudicated. Vendored repos pick the
+  row up on their next upgrade (the file is hash-pinned in `installed.json`).
+- `bin/goblin-init` — two sentences in the brief's EXTERNAL CATEGORIES section: the `core-skills` row
+  is skipped, not adjudicated; and if every optional row is declined, the record must end with a
+  decision line naming what in the repo already covers the need (e.g. the core `practice` +
+  `verify-author` skills cover spec-before-change) — "not applicable" is never a reason.
+- `SK-05` — a skill vendored into `.gob/skills/` after install is hash-pinned in `.gob/skills.lock`
+  (`<sha256>  <relative path>`, the `sha256sum -c` shape). SK-02 hashes only the paths recorded in
+  `installed.json` (the 5-skill core tier), so editing a pack dropped in after install used to leave
+  the run green. Missing entry = FAIL `unrecorded skill: <path>`; mismatch = FAIL
+  `skill drift: <path>`; no `SKILL.md` under `.gob/skills/` at all = SKIP with the reason. New
+  `tests/t-skills-lock.sh` proves the five lock-file scenarios.
+
 ## 0.7.10 (docs only: the install is a conversation, not a command you type)
 
 No engine change. The install instructions taught the wrong thing:

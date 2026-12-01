@@ -16,7 +16,7 @@ keeps verifying on a machine where gobstack was never installed, after you chang
 agent or laptop.
 
 [`@techgoblin/gobstack`](https://www.npmjs.com/package/@techgoblin/gobstack) on npm ·
-**v0.7.10** · 32 rules on by default (28 target + 4 source) · 37 more held in the library ·
+**v0.7.11** · 33 rules on by default (29 target + 4 source) · 37 more held in the library ·
 0 advisory · 5 skills · MIT.
 
 ## Why this exists
@@ -85,7 +85,7 @@ first install.
 
 A default install into a repo that already has one commit measures this:
 
-    19 passed, 0 failed, 0 advisory, 9 skipped
+    20 passed, 0 failed, 0 advisory, 9 skipped
     library: 37 off-by-default row(s) held but NOT run - discover them with `gob verify --library`
 
 **Nine rows skip**, and every one of them says why in its own line: `AG-01` has no approval record yet
@@ -94,7 +94,7 @@ A default install into a repo that already has one commit measures this:
 feature map yet, and `A11Y-01`/`UI-01` have no tracked HTML or stylesheet. A skip is a statement about
 applicability, never a pass.
 
-Install into a repo with **no commit yet** and the run is `17 passed, 2 failed`: the tree is dirty until you
+Install into a repo with **no commit yet** and the run is `18 passed, 2 failed`: the tree is dirty until you
 commit the install, and `HANDOFF.md` keeps the template's `0000000`. Committing clears the first; replacing
 that placeholder with a real commit hash — one line — clears the second.
 
@@ -240,8 +240,8 @@ rewritten, and the blind spot of each lane it walked. Nothing here is a signatur
 tamper-evidence, not proof ([docs/LIMITS.md](./docs/LIMITS.md)).
 
 The honest failure mode of this kind of tool is a harness that only ever prints green, so this repo runs a
-control for its own rules: `tests/t-verify-red.sh` carries 158 over 65 target rows — 113 `expect_red` and
-45 `expect_green` call sites — and every control has to be made to go RED on the pre-change tree and
+control for its own rules: `tests/t-verify-red.sh` carries 161 over 66 target rows — 115 `expect_red` and
+46 `expect_green` call sites — and every control has to be made to go RED on the pre-change tree and
 GREEN after it.
 
     bash tests/run-tests.sh          # 30 test scripts, including t-verify-red.sh

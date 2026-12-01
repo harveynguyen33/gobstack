@@ -3,7 +3,7 @@
 A step-by-step guide for your first week. **Read this before the README.** The README tells you
 what the pieces are; this tells you what to *do*, in order, and what you should see when it works.
 
-Version: `0.7.10` · Last measured: 2026-12-01 · Every command and every output below was run on a
+Version: `0.7.11` · Last measured: 2026-12-01 · Every command and every output below was run on a
 real repository while writing this guide.
 
 ---
@@ -165,7 +165,7 @@ You will see one line per rule. The shape:
 
 and a summary line at the bottom:
 
-    18 passed, 1 failed, 0 advisory, 9 skipped     # the HP-05 placeholder, before you name a real commit
+    19 passed, 1 failed, 0 advisory, 9 skipped     # the HP-05 placeholder, before you name a real commit
 
 ### How to read that output
 
@@ -207,9 +207,9 @@ section.
 
 | Step | Command | Verify prints | The FAILs |
 |---|---|---|---|
-| 1. the install ran | `gob init --write ... --yes` | `25 passed, 0 failed, 0 advisory, 3 skipped` | none — the installer fills `HANDOFF.md`'s HEAD from the seed commit, and the uncommitted-install / untracked-SPEC reds (`CM-03`, `SP-02`) are now library rows, off by default |
-| 2. the first commit | `git add -A && git commit` | `25 passed, 0 failed, 0 advisory, 3 skipped` | none — green |
-| 3. name a real HEAD — and **commit that too** | edit `HANDOFF.md`, then `git add -A && git commit` | `25 passed, 0 failed, 0 advisory, 3 skipped` | none — `CM-03` is a library row, so a dirty tree no longer re-reds by default |
+| 1. the install ran | `gob init --write ... --yes` | `26 passed, 0 failed, 0 advisory, 3 skipped` | none — the installer fills `HANDOFF.md`'s HEAD from the seed commit, and the uncommitted-install / untracked-SPEC reds (`CM-03`, `SP-02`) are now library rows, off by default |
+| 2. the first commit | `git add -A && git commit` | `26 passed, 0 failed, 0 advisory, 3 skipped` | none — green |
+| 3. name a real HEAD — and **commit that too** | edit `HANDOFF.md`, then `git add -A && git commit` | `26 passed, 0 failed, 0 advisory, 3 skipped` | none — `CM-03` is a library row, so a dirty tree no longer re-reds by default |
 
 One of those deserves its name spelled out:
 
@@ -422,14 +422,14 @@ A default install lands on a specific shape. The first red is
 the scaffold teaching on purpose — `HP-05`, the `0000000` placeholder in `HANDOFF.md` (§4). The
 walk in §4 measured, step by step:
 
-    18 passed, 1 failed, 0 advisory, 9 skipped     # straight after the install (the HP-05 placeholder)
-    19 passed, 0 failed, 0 advisory, 9 skipped     # name a real commit in HANDOFF.md, commit, and it is green
+    19 passed, 1 failed, 0 advisory, 9 skipped     # straight after the install (the HP-05 placeholder)
+    20 passed, 0 failed, 0 advisory, 9 skipped     # name a real commit in HANDOFF.md, commit, and it is green
 
 (On the older `gob init` walk the uncommitted-install and untracked-SPEC reds — `CM-03`, `SP-02`
 — were the first two FAILs; both are library rows now, off by default.) Name a real commit in
 `HANDOFF.md`, commit, and give the gate lines real commands (§5), and it is green:
 
-    19 passed, 0 failed, 0 advisory, 9 skipped     (on a real project; your numbers will differ)
+    20 passed, 0 failed, 0 advisory, 9 skipped     (on a real project; your numbers will differ)
 
 **Nine rows skipping is correct**, and each skip prints its reason. In plain terms: the
 harness is telling you which of its rules have nothing to read yet. It is a checklist, not a
@@ -717,7 +717,7 @@ Output is one line per executed row, in manifest order, plus a summary line at t
 
 Those three lines are one row of each marking a default run can show (no row of the shipped
 matrix is advisory — the advisory rows live in the library). The summary line of a green default
-run is `19 passed, 0 failed, 0 advisory, 9 skipped` (the first skip is `AG-01` — a plain `goblin-install` writes no approval record; `gob init --write` writes the first one).
+run is `20 passed, 0 failed, 0 advisory, 9 skipped` (the first skip is `AG-01` — a plain `goblin-install` writes no approval record; `gob init --write` writes the first one).
 
 **Exit codes:** `0` every executed check passed (advisories and skips do not fail the run) ·
 `1` at least one check FAILED · `2` verify could not run (not installed, a missing dependency,
@@ -741,7 +741,7 @@ product deleted is not a blind spot a run still carries (`docs/LIMITS.md` #13/#3
 #### A fresh install verifies green
 
 Measured on a fresh DEFAULT install (skills opt-in, W6 neutral-first), committed with no
-hand edit: **`19 passed, 0 failed, 0 advisory, 9 skipped`, exit 0.** The core procedure
+hand edit: **`20 passed, 0 failed, 0 advisory, 9 skipped`, exit 0.** The core procedure
 tier is vendored on every install (`.gob/skills/`), so `SK-01`, `SK-02` and `SK-04` RUN and
 pass on a fresh repo — the product no longer disables its own rows. Nine rows skip with a
 reason: every ban self-selects by its `applies_when` — a GLOB (`BN-01`/`BN-02`/`BN-03`/`BN-05`
@@ -765,7 +765,7 @@ verifier is reporting FAILs.
   the part's rows as `SKIP (opt-out)` in the summary, so the opt-out is **visible rather than
   absent**. The same mechanism is what makes a part's off state real.
 - **The opt-out numbers are pinned (V3-3).** A default install with the core tier vendored
-  verifies `19 passed, 0 failed, 0 advisory, 9 skipped`, exit 0, and
+  verifies `20 passed, 0 failed, 0 advisory, 9 skipped`, exit 0, and
   `tests/t-install-off-switch.sh` asserts that line: a silent drift in the opt-out path is caught
   rather than left as a number nobody wrote down (the `--skills no` count moved from `37/0/9/11`
   at v0.2 as the ban and feature-map rows landed; in v3 the model/role/loop and CI rows are cut,
@@ -861,12 +861,12 @@ arrives only with `--skills yes` (W6 neutral-first). The repo's other eleven ski
 Then, in order:
 
     git add -A && git commit          # the install is a change like any other
-    .gob/bin/goblin-verify            # 19 passed, 0 failed - the uncommitted-install red (CM-03) is a library row now
+    .gob/bin/goblin-verify            # 20 passed, 0 failed - the uncommitted-install red (CM-03) is a library row now
 
-A default install (core tier, no agent skills) is **green** — `19 passed, 0 failed, 0 advisory,
+A default install (core tier, no agent skills) is **green** — `20 passed, 0 failed, 0 advisory,
 9 skipped`, exit 0 — once
 `HANDOFF.md` names a commit that exists; before that edit the scaffold's `0000000` placeholder is
-the one expected red (`18 passed, 1 failed`). Both numbers are measured, not assumed
+the one expected red (`19 passed, 1 failed`). Both numbers are measured, not assumed
 (`docs/GUIDE.md`; step 2 of `docs/GUIDE.md`). Nine rows skip with a reason: `AG-01` has no approval record yet (a plain install writes
 none — `gob approve-agents "<reason>"` records the first, and `gob init --write` writes it for
 you); `SK-01`, `SK-02`
@@ -917,7 +917,7 @@ The remedy is a reconciliation. The project's file stays the file of record; not
        git add -A && git commit
        .gob/bin/goblin-verify        # HP-02, HP-03, HP-05 go green
 
-   Success is the full green path (`19 passed, 0 failed, 0 advisory, 9 skipped`, exit 0)
+   Success is the full green path (`20 passed, 0 failed, 0 advisory, 9 skipped`, exit 0)
    with `git status --short` empty.
 
 The edit is additive and small — measured on the model repo (§1's exemplar, 2450 lines): three
@@ -962,7 +962,7 @@ closed and now ENFORCED (`IN-03`'s third clause, Z1-5): `script`, `lint`, `gate`
 plus `test` for a source-scope row, whose check is a script under `tests/` run by
 `tests/run-tests.sh`.
 
-Measured shape of this table: **32 rows** - 28 target, 4 source; advisory 0, gate 4, lint 14, script 11, test 3 (the on-by-default matrix, `.gob/manifest/enforcement.tsv`). The **library** (`library.tsv`) holds a further **35 rows**, all `scope:target`, off by default. The table below renders the **full 67-rule set** (matrix + library) so a reader sees the whole contract; the 35 library rows are the ones `gob verify --library` names.
+Measured shape of this table: **33 rows** - 29 target, 4 source; advisory 0, gate 4, lint 14, script 12, test 3 (the on-by-default matrix, `.gob/manifest/enforcement.tsv`). The **library** (`library.tsv`) holds a further **35 rows**, all `scope:target`, off by default. The table below renders the **full 68-rule set** (matrix + library) so a reader sees the whole contract; the 35 library rows are the ones `gob verify --library` names.
 
 ### The rows
 
@@ -1005,6 +1005,7 @@ Measured shape of this table: **32 rows** - 28 target, 4 source; advisory 0, gat
 | `SK-02` | target | script | The skills on disk match their recorded hashes (no drift). | goblin-verify --only SK-02 | — |
 | `SK-03` | target | script | A rule with no mechanism is labelled advisory, and the advisory count is reported. | goblin-verify --only SK-03 | — |
 | `SK-04` | target | lint | Every shipped skill says what it cannot see. | goblin-verify --only SK-04 | Partial: proves the section exists, not that what it says is complete or true - the limit every prose rule carries. Every shipped skill already carries it, so the row is GREEN on a fresh install and RED only under a real violation. W1: the check is a builtin so the engine.mode=global clause can run - in global mode the procedure tier is emitted per platform (not carried in this repo) and the row SKIPs with that reason. |
+| `SK-05` | target | script | A skill vendored into .gob/skills/ after install is hash-pinned in .gob/skills.lock. | goblin-verify --only SK-05 | Proves a pack is intact, not that it is any good; the core tier is SK-02's job, so a repo with only the 5 shipped skills passes without a lock file. |
 | `PT-01` | target | lint | No tenant-specific string inside a reusable rule. | for d in skills manifest bin templates .gob .hermes; do [ -d "$d" ] \|\| continue; grep -rniE --exclude=AGENTS.md --exclude=installed.json '(h[a]rvey\|tech-g[o]blin\|/h[o]me/[a-z]+\|g[o]blin-ui\|op[e]n-door\|sup[r]eme\|bb[t]ech\|c[l]v)' "$d" && exit 1; done; exit 0 | — (the rules an install actually writes live in `.gob/` and `.hermes/`, not in the source layout. Two documented exceptions: `AGENTS.md`, which holds `practice:` - per-machine config, not a rule - and `.gob/installed.json`, which since W1 records the machine's absolute `engine_dir` in its `engine:` block - both per-machine facts, not rules - each excluded by name. The pattern is written with character classes so this row cannot match itself.) |
 | `CL-02` | target | script | An archive: true project verifies GREEN without a HANDOFF or gates. | goblin-verify --only CL-02 | Falsifiable: FAILs when `archive:` is not `true`/`false`, and when the config's value disagrees with the one the install recorded in `.gob/installed.json` (so the waiver cannot be flipped on by hand). It cannot observe the *effect* of the waiver on the other rows without re-entering the runner. |
 | `SC-01` | target | lint | No secret file is tracked. | n=$(git ls-files \| grep -iE '(^\|/)\.env\|\.pem$\|\.key$' \| grep -vcE '\.(example\|sample\|template)$'); printf '%s tracked secret file(s)\n' "$n"; [ "$n" = 0 ] | Partial: it sees tracked PATHS, never contents - a secret pasted into a tracked file is invisible here, and the pattern is a name family, so a credential inside `config.ts` is missed by construction. |
@@ -1037,7 +1038,7 @@ Measured shape of this table: **32 rows** - 28 target, 4 source; advisory 0, gat
 
 ### Advisory rows, named
 
-0 of the 28 rows are labelled `advisory`. 0 of them carry no executable check at all — the five
+0 of the 29 rows are labelled `advisory`. 0 of them carry no executable check at all — the five
 advisory rows (`HP-04`, `HS-03`, `CM-02`, `DOC-01`, `DOC-02`) all moved to the library
 (`gob verify --library`), so a default run carries no prose row (they are prose the matrix
 refuses to pretend about).

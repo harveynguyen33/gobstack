@@ -19,7 +19,7 @@
 
 set -uo pipefail
 
-GOBLIN_VERIFY_VERSION="0.7.10"
+GOBLIN_VERIFY_VERSION="0.7.11"
 SELF_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=goblin-lib.sh
 . "$SELF_DIR/goblin-lib.sh"
@@ -2480,6 +2480,48 @@ check_sk_02() {
   done < <(g_installed_files "$INSTALLED")
   printf '%d installed skill file(s) hashed\n' "$n"
   [ "$n" -gt 0 ] || { printf 'no skills recorded in installed.json\n'; return 1; }
+  [ "$bad" -eq 0 ]
+}
+
+# SK-05 (0.7.11) — a skill vendored into .gob/skills/ after install is hash-pinned in
+# .gob/skills.lock. SK-02 hashes only the paths recorded in installed.json (the 5-skill core
+# tier), so a pack dropped into .gob/skills/ AFTER install was invisible to every row. This
+# check walks every SKILL.md under .gob/skills/: a path SK-02 owns is skipped here (core
+# tier), any other path must carry a matching `<sha256>  <relative path>` line in
+# .gob/skills.lock (the sha256sum -c shape). Missing entry = unrecorded, mismatch = drift;
+# both are FAILs naming the file. No SKILL.md at all under .gob/skills/ is a SKIP with the
+# reason, never a vacuous pass. Exit contract: 0 pass / 1 fail / 2 advisory / 3 skip.
+check_sk_05() {
+  sk_proc_skip && return 3
+  local total=0 outside=0 bad=0 p want cur h
+  local found rec
+  found=$(cd "$ROOT" && find .gob/skills -type f -name SKILL.md 2>/dev/null | sort)
+  if [ -z "$found" ]; then
+    printf 'no SKILL.md under .gob/skills/ - nothing vendored to pin\n'
+    return 3
+  fi
+  # The core tier belongs to SK-02 (installed.json paths); this row says nothing about it.
+  rec=$(g_installed_files "$INSTALLED" | cut -f1)
+  declare -A lock=()
+  if [ -f "$ROOT/.gob/skills.lock" ]; then
+    while read -r h p; do
+      [ -n "$h" ] && [ -n "$p" ] && lock["$p"]="$h"
+    done < "$ROOT/.gob/skills.lock"
+  fi
+  while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    total=$((total + 1))
+    printf '%s\n' "$rec" | grep -Fxq "$p" && continue
+    outside=$((outside + 1))
+    want=$(g_sha256_file "$ROOT/$p")
+    cur="${lock[$p]:-}"
+    if [ -z "$cur" ]; then
+      printf 'unrecorded skill: %s\n' "$p"; bad=1
+    elif [ "$cur" != "$want" ]; then
+      printf 'skill drift: %s\n' "$p"; bad=1
+    fi
+  done <<< "$found"
+  printf '%d skill file(s), %d outside the install record\n' "$total" "$outside"
   [ "$bad" -eq 0 ]
 }
 

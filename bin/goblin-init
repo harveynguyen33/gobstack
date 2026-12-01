@@ -224,6 +224,11 @@ external composition categories at .gob/engine/categories.tsv (source: manifest/
 in the gobstack repo of origin). It is DATA — gobstack's code never reads it; you are the
 reader and the adjudicator, because you can see this repo and its code cannot.
 
+One row is the baseline: the core-skills row (pack "gobstack core tier") names the 5 skills
+every install already vendors plus the default enforcement rows. It is SKIPPED, not
+adjudicated — do not propose it, do not record it. Every other row is optional and must be
+adjudicated as below.
+
 For EACH row in that file, in order:
 
 1. EVALUATE the row's fits_when predicate against THIS repository (its actual work, its
@@ -244,6 +249,10 @@ For EACH row in that file, in order:
      "not applicable" is not a reason;
    - a row left unrecorded is a VIOLATION of this brief: an adjudication that left no
      trace is indistinguishable from an adjudication that never happened.
+
+If EVERY optional row is declined, the record must still end with a decision line naming
+what in the repo already covers the need — for example: the core `practice` +
+`verify-author` skills cover spec-before-change. "not applicable" is never a reason.
 
 The gate only ever runs the repo's own checks; an external pack may AUTHOR rows (LX-*),
 and then the check is the repo's, proof and all.
