@@ -17,9 +17,15 @@ not a rule dump — the rules live in one executable place, and facts beat requi
   you write the line, not after — a ban is a gate, and `goblin-verify` only reports it once the
   code exists.
 - **Session state:** `HANDOFF.md` at the repo root. Read it before touching anything.
+- **Core procedures (not auto-loaded):** the gob block's `core-procedures-begin` list names
+  the procedure documents this repo carries under `.gob/skills/` (frontmatter name — one-line
+  purpose). Your host does not load them for you — read one when this file or the gate names
+  it. `.gob/skills/` holds reference procedures, not host-registered skills.
 - **Project config:** the `<!-- gob:begin --> … <!-- gob:end -->` block in this file
-  (gates, ratchet, runtime data, replay, opt-outs). Edit it in place; the
-  installer never rewrites the block after the first install and never touches the prose.
+  (gates, ratchet, runtime data, replay, opt-outs, core procedures). Edit it in place; the
+  installer never rewrites the block after the first install — except the generated
+  `core-procedures` list, which every install re-renders from `.gob/skills/` — and never
+  touches the prose.
 - **The referenced standard**, if configured, is named by `practice:` in the gob block.
   Read it before starting work; this repo carries no copy of it.
 

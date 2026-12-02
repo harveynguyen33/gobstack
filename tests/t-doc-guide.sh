@@ -149,15 +149,15 @@ ONDISK=$(find . -path ./.git -prune -o -type f -print | wc -l)
 # SPEC/reviews artefacts, and the payload is the 5 core skills — so the write set is the neutral
 # harness + .gob/skills/ (23 files: the tracked 22 + .gob/installed.json and the owned files it
 # does not count).
-[ "$ONDISK" = "24" ]
-check "a default install writes 24 files (created 23 tracked + installed.json, 5-skill payload + categories inventory + goblin-approve) (measured here: $ONDISK; created $CREATED)" "$?"
+[ "$ONDISK" = "25" ]
+check "a default install writes 25 files (created 24 tracked + installed.json, 5-skill payload + categories inventory + goblin-approve + goblin-mcp.js) (measured here: $ONDISK; created $CREATED)" "$?"
 check "  and the guide quotes the plain installer's own count (created $CREATED)" \
-  "$(printf '%s' "$CREATED" | grep -qE '^23$' && echo 0 || echo 1)"
-grep -qF "created 23 · updated 0 · unchanged 0 · skipped 0" "$GUIDE"
-check "  and the guide's walked-path transcript is the installer's created-22 line" "$?"
+  "$(printf '%s' "$CREATED" | grep -qE '^24$' && echo 0 || echo 1)"
+grep -qF "created 24 · updated 0 · unchanged 0 · skipped 0" "$GUIDE"
+check "  and the guide's walked-path transcript is the installer's created-24 line" "$?"
 ! grep -q 'means it wrote 50 files' "$GUIDE"
 check "  and the false gloss ('created 50 means it wrote 50 files') is gone (D4)" "$?"
-GLOSS_LINE=$(grep -n "created 23" "$GUIDE" | head -1 | cut -d: -f1)
+GLOSS_LINE=$(grep -n "created 24" "$GUIDE" | head -1 | cut -d: -f1)
 if [ -n "$GLOSS_LINE" ] && sed -n "${GLOSS_LINE},$((GLOSS_LINE + 12))p" "$GUIDE" | grep -q 'installed\.json'; then
   note "ok   the gloss names the file the counter does not count (.gob/installed.json)"
 else

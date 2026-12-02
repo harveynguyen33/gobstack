@@ -113,8 +113,12 @@ N_ROWS=$(printf '%s\n' "$OUT" | sed '1d' | grep -c '^  [A-Za-z][A-Za-z0-9]*-[0-9
 check "B2b at least one failing-row line" "$?"
 printf '%s\n' "$OUT" | head -1 | grep -Eq '^goblin-verify: FAIL [0-9]+ · [0-9]+ skipped$'
 check "B2c line 1 is the FAIL summary" "$?"
-[ "$N_ROWS" = "$(printf '%s\n' "$OUT" | head -1 | sed -E 's/^goblin-verify: FAIL ([0-9]+) ·.*/\1/')" ]
-check "B2d the summary count equals the number of row lines" "$?"
+if [ "$N_ROWS" = "$(printf '%s\n' "$OUT" | head -1 | sed -E 's/^goblin-verify: FAIL ([0-9]+) ·.*/\1/')" ]; then
+  note "ok   B2d the summary count equals the number of row lines"
+else
+  note "FAIL B2d the summary count equals the number of row lines (summary=$(printf '%s\n' "$OUT" | head -1 | sed -E 's/^goblin-verify: FAIL ([0-9]+) ·.*/\1/') row_lines=$N_ROWS)"
+  fail=1
+fi
 printf '%s\n' "$OUT" | sed '1d' | grep -Eq '^  [A-Za-z][A-Za-z0-9]*-[0-9][0-9] .+ — .+$'
 check "B2e every row line is an ID + title + em-dash fix" "$?"
 printf '%s\n' "$OUT" | sed '1d' | grep -vE '^  [A-Za-z][A-Za-z0-9]*-[0-9][0-9] .+ — .+$' | grep -q .

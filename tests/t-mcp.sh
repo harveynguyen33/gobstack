@@ -303,11 +303,12 @@ check "M7 an unknown tool is an isError RESULT (never a crash)" "$?"
 printf '%s' "$OUT" | grep -q 'unknown tool: not_a_tool'
 check "M7 and the result names the tool it refused" "$?"
 
-# ---- M8: init --write --with-mcp-config registers MCP + the uninstall clause ------
-# v3 enhance layer: the registration is OPT-IN — the named removal that pays for hooks
-# emission. M8 drives the writer with the flag and pins ask-once in both directions.
+# ---- M8: init --write registers MCP by default + the uninstall clause ----------------
+# v3 0.7.13: the registration is DEFAULT-ON when a host marker exists (--no-mcp opts
+# out, --with-mcp-config still forces it even with no marker). M8 pins the generated
+# bytes, ask-once in both directions, and the customized-file protection.
 new_fixture mcpcfg
-GEN='{"mcpServers":{"gob":{"command":"npx","args":["-y","@techgoblin/gobstack","mcp"]}}}'
+GEN='{"mcpServers":{"gob":{"command":"node","args":[".gob/bin/goblin-mcp.js"]}}}'
 PRO=$(write_proposal "$R")
 OUT=$(cd "$R" && bash "$SRC/bin/goblin-init" --write "$PRO" --yes --with-mcp-config 2>&1); RC=$?
 check "M8 init --write --with-mcp-config exits 0" "$([ "$RC" -eq 0 ] && echo 0 || echo 1)"
@@ -338,7 +339,8 @@ check "M8 the uninstall KEEPS a customized registration" "$?"
 check "M8 and the customized file is still there" "$?"
 
 new_fixture mcprm
-printf '%s\n' "$GEN" > "$R/.mcp.json"
+# The fixture's own install already wrote the generated registration and recorded its
+# hash — uninstall the tree exactly as installed (rewriting would shift the bytes).
 OUT=$(bash "$SRC/bin/goblin-install" --target "$R" --uninstall 2>&1); RC=$?
 note "$(printf '%s' "$OUT" | grep -iE 'mcp' || echo 'no .mcp line')"
 check "M8 the uninstall of a generated registration exits 0" "$([ "$RC" -eq 0 ] && echo 0 || echo 1)"
@@ -384,8 +386,21 @@ PRO=$(write_proposal "$R")
 OUT=$(cd "$R" && bash "$SRC/bin/goblin-init" --write "$PRO" --yes 2>&1)
 printf '%s' "$OUT" | grep -q 'next:'
 check "M10 the --write done screen prints its next steps" "$?"
-[ ! -e "$R/.mcp.json" ]
-check "M10 the default --write writes NO .mcp.json (opt-in means opt-in)" "$?"
+# Default-on both directions: a tree carrying a FOREIGN host marker (new_fixture installed
+# its own gob-block AGENTS.md, which is never a marker — a .cursor dir is) gets the
+# registration from the plain --write; a marker-less tree gets nothing and no vendor dir
+# is created.
+mkdir -p "$R/.cursor"
+OUT=$(cd "$R" && bash "$SRC/bin/goblin-init" --write "$PRO" --yes 2>&1)
+[ "$(cat "$R/.mcp.json")" = "$GEN" ]
+check "M10 the default --write registers MCP on a foreign-marker tree (default-on)" "$?"
+R="$WORK/coach3"; mkdir -p "$R"
+( cd "$R" && git init -q -b main && printf '# coach3\n' > README.md \
+    && git add -A && git commit -q -m "chore: seed" )
+PRO=$(write_proposal "$R")
+OUT=$(cd "$R" && bash "$SRC/bin/goblin-init" --write "$PRO" --yes 2>&1)
+[ ! -e "$R/.mcp.json" ] && [ ! -e "$R/.claude" ] && [ ! -e "$R/.cursor" ]
+check "M10 a marker-less default --write still writes NO .mcp.json (never a vendor dir)" "$?"
 OUT=$(cd "$R" && bash "$SRC/bin/goblin-init" --write "$PRO" --yes --with-mcp-config 2>&1)
 [ -f "$R/.mcp.json" ]
 check "M10 the flag registers MCP itself (.mcp.json on disk)" "$?"

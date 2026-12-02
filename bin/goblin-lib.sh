@@ -16,7 +16,7 @@
 #     - name: typecheck        four-space-indented second member of a list entry
 #       cmd: npx tsc --noEmit
 
-GOBLIN_LIB_VERSION="0.7.12"
+GOBLIN_LIB_VERSION="0.7.13"
 
 # ---------------------------------------------------------------- output -----
 # g_trunc <width> <text> — fold a long detail to one line at <width> columns, keeping the
@@ -398,6 +398,12 @@ g_agents_write() {
       /^<!-- gob:(begin|end)/ { next }
       NF >= 2 {
         if ($1 ~ /: /) { print; next }
+        # A "pair" whose key is not a bare identifier is a RAW line carried through the
+        # pairs reader (g_agents_pairs stores `rawline<TAB>""` for any non-pair block
+        # line): round-trip it verbatim, never rebuilt as `rawline:`. A bare identifier
+        # with an empty value is a real value-less key ("key:" stored form) and keeps
+        # the rebuild below.
+        if ($1 !~ /^[A-Za-z_][A-Za-z0-9_.-]*$/ && $2 == "") { print $1; next }
         v = $2; for (i = 3; i <= NF; i++) v = v "\t" $i
         sub(/ -->$/, "", v)   # a template end-marker glued to a value line
         print $1 ": " v
@@ -776,6 +782,173 @@ PY
 
 gob_hook_merge()   { _gob_hook_python "$1" "$2" 1; }
 gob_hook_unmerge() { _gob_hook_python "$1" "$2" 0; }
+
+# ---- shared agent-surface writers (0.7.13: ONE owner — init and install both run these) ----
+# R2 (0.7.13): the hook step used to exist only on `gob init --write`, so a repo installed
+# with the documented `goblin-install --target .` surface got no agent surface at all. The
+# machinery now lives here and both entry points call it. Same move for the MCP
+# registration: default-on whenever a host marker exists (.claude/, .cursor/, AGENTS.md,
+# CLAUDE.md) — gobstack still never CREATES a vendor directory; --no-mcp suppresses;
+# --with-mcp-config forces the registration even without a marker.
+HOOKS_TSV=".gob/manifest/hooks.tsv"
+MCP_TSV=".gob/manifest/mcp.tsv"
+HOOK_ENTRIES=""
+MCP_MODE="auto" # auto: default-on with a marker · off: --no-mcp · force: --with-mcp-config
+
+gob_mcp_bytes() {
+  # Repo-distributed: a RELATIVE command path, resolved by the host from the repo root —
+  # never an absolute path, never a global user-config write.
+  printf '{"mcpServers":{"gob":{"command":"node","args":[".gob/bin/goblin-mcp.js"]}}}'
+}
+
+gob_hook_entry() { # gob_hook_entry <vendor> <relfile> <bytes> <origin> -> vendor<TAB>rel<TAB>sha<TAB>origin
+  # The hash is of the FILE AS WRITTEN (printf '%s\n' appends a newline), so the recorded
+  # value is the one g_sha256_file computes at uninstall time — never hash one form and
+  # check the other.
+  local tmp; tmp=$(mktemp) && printf '%s\n' "$3" > "$tmp" && \
+    printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$(g_sha256_file "$tmp")" "$4" && rm -f "$tmp"
+}
+
+gob_write_hook_file() { # gob_write_hook_file <vendor> <relpath> — merge into what exists, never clobber
+  # NB: `local rel="$2" f="$TARGET/$rel"` on one line expands $rel BEFORE local assigns it
+  # (set -u makes that fatal) — the declarations stay on separate lines.
+  local vendor="$1" rel="$2" bytes
+  local f="$TARGET/$rel"
+  if ! bytes=$(gob_hook_merge "$vendor" "$f"); then
+    # rc 3 from the helper: the parse problem is already printed. Skip, do not clobber;
+    # the hook STEP fails but the install itself does not.
+    g_err "left $rel untouched — fix it and re-run to register the gate"
+    return 1
+  fi
+  if [ ! -f "$f" ]; then
+    if [ "${DRY_RUN:-0}" -eq 1 ]; then g_info "dry-run: would write $rel (verify gate)"; return 0; fi
+    printf '%s\n' "$bytes" > "$f" || { g_err "could not write $f"; return 1; }
+    HOOK_ENTRIES+="$(gob_hook_entry "$vendor" "$rel" "$bytes" created)"$'\n'
+    if [ "$vendor" = claude ]; then
+      g_info "wrote $rel (verify gate: SessionStart + Stop — a red verify blocks the turn)"
+    else
+      g_info "wrote $rel (verify surface: sessionStart + stop — per the vendor doc stop cannot block)"
+    fi
+    return 0
+  fi
+  if [ "$(cat "$f")" = "$bytes" ]; then
+    g_info "$rel already carries the generated hooks (left as is)"
+  else
+    if [ "${DRY_RUN:-0}" -eq 1 ]; then g_info "dry-run: would merge hooks into $rel"; return 0; fi
+    printf '%s\n' "$bytes" > "$f" || { g_err "could not write $f"; return 1; }
+    g_info "merged hooks into $rel (foreign keys and entries kept)"
+  fi
+  HOOK_ENTRIES+="$(gob_hook_entry "$vendor" "$rel" "$bytes" merged)"$'\n'
+  return 0
+}
+
+gob_do_hooks() { # gob_do_hooks — the verify gate into vendor hook files that ALREADY exist
+  local claude="$TARGET/.claude" cursor="$TARGET/.cursor" wrote=0 rc=0
+  HOOK_ENTRIES=""
+  # Claude Code: the vendor's documented project hook location, both ends.
+  if [ -d "$claude" ]; then
+    gob_write_hook_file claude ".claude/settings.json" || rc=1
+    wrote=1
+  fi
+  # Cursor: the shape its hooks reader documents (version 1, sessionStart + stop).
+  if [ -d "$cursor" ]; then
+    gob_write_hook_file cursor ".cursor/hooks.json" || rc=1
+    wrote=1
+  fi
+  [ "$wrote" -eq 1 ] || { g_info "no .claude/ or .cursor/ directory at $TARGET — no hooks written (gobstack creates no vendor directory)"; return 0; }
+  # The hash record: one row per hook file covered.
+  local rec="$TARGET/$HOOKS_TSV"
+  if [ -f "$rec" ]; then
+    g_info "kept $HOOKS_TSV (a hook record already exists)"
+  else
+    if [ "${DRY_RUN:-0}" -eq 1 ]; then g_info "dry-run: would record $HOOKS_TSV"; return "$rc"; fi
+    mkdir -p "$TARGET/.gob/manifest"
+    { printf 'vendor\tfile\tsha256\torigin\n'; printf '%s' "$HOOK_ENTRIES"; } > "$rec" || { g_err "could not write $HOOKS_TSV"; return 1; }
+    g_info "recorded $HOOKS_TSV (what --uninstall checks before removing a hook)"
+  fi
+  return "$rc"
+}
+
+gob_mcp_record() { # gob_mcp_record — rewrite the one-row mcp.tsv from the current generated bytes
+  local bytes sha tmp
+  bytes=$(gob_mcp_bytes)
+  tmp=$(mktemp) && printf '%s\n' "$bytes" > "$tmp" || { g_err "could not stage the mcp registration"; return 1; }
+  sha=$(g_sha256_file "$tmp"); rm -f "$tmp"
+  mkdir -p "$TARGET/.gob/manifest"
+  { printf 'vendor\tfile\tsha256\torigin\n'; printf 'gob\t.mcp.json\t%s\tcreated\n' "$sha"; } > "$TARGET/$MCP_TSV" \
+    || { g_err "could not write $MCP_TSV"; return 1; }
+}
+
+gob_markers_snapshot() { # gob_markers_snapshot — record which host markers exist NOW
+  # §1 (0.7.13): must run BEFORE the install writes AGENTS.md (the hook step may also
+  # create .claude/), so the MCP step sees only markers that existed before us.
+  GOB_MARKERS_PRE=""
+  [ -d "$TARGET/.claude" ] && GOB_MARKERS_PRE="$GOB_MARKERS_PRE .claude"
+  [ -d "$TARGET/.cursor" ] && GOB_MARKERS_PRE="$GOB_MARKERS_PRE .cursor"
+  # An AGENTS.md/CLAUDE.md that already carries our gob block was written by a previous
+  # gob install — counting it as a host marker would break install idempotency (the
+  # second run would "discover" a marker the first run created). A foreign one is the
+  # project's own agent-file convention and IS a marker.
+  if [ -f "$TARGET/AGENTS.md" ] && ! grep -q 'gob:begin' "$TARGET/AGENTS.md" 2>/dev/null; then
+    GOB_MARKERS_PRE="$GOB_MARKERS_PRE AGENTS.md"
+  fi
+  if [ -f "$TARGET/CLAUDE.md" ] && ! grep -q 'gob:begin' "$TARGET/CLAUDE.md" 2>/dev/null; then
+    GOB_MARKERS_PRE="$GOB_MARKERS_PRE CLAUDE.md"
+  fi
+  [ "${GOB_MARKERS_PRE:+set}" = set ] || GOB_MARKERS_PRE="none"
+}
+
+gob_do_mcp_config() { # gob_do_mcp_config — .mcp.json default-on when a host marker is present
+  local f="$TARGET/.mcp.json" bytes marker="" rec cur_sha
+  bytes=$(gob_mcp_bytes)
+  # Detection reads the pre-install snapshot (gob_markers_snapshot): markers the install
+  # itself creates must not self-fulfill.
+  case " ${GOB_MARKERS_PRE:-none} " in
+    *".claude"*)   marker="claude" ;;
+  esac
+  case " ${GOB_MARKERS_PRE:-none} " in
+    *".cursor"*)   marker="cursor" ;;
+  esac
+  case " ${GOB_MARKERS_PRE:-none} " in
+    *"AGENTS.md"*) marker="${marker:-AGENTS.md}" ;;
+  esac
+  case " ${GOB_MARKERS_PRE:-none} " in
+    *"CLAUDE.md"*) marker="${marker:-CLAUDE.md}" ;;
+  esac
+  if [ "$MCP_MODE" = "off" ]; then
+    g_info "--no-mcp: no .mcp.json written (the gate stays a shell command: .gob/bin/goblin-verify)"
+    return 0
+  fi
+  if [ -z "$marker" ] && [ "$MCP_MODE" != "force" ]; then
+    g_info "no host marker (.claude/, .cursor/, AGENTS.md, CLAUDE.md) at $TARGET — no .mcp.json written (--with-mcp-config forces it)"
+    return 0
+  fi
+  if [ -f "$f" ]; then
+    if [ "$(cat "$f" 2>/dev/null)" = "$bytes" ]; then
+      g_info "$TARGET/.mcp.json already carries the generated registration (left as is)"
+      [ "${DRY_RUN:-0}" -eq 1 ] || gob_mcp_record
+      return 0
+    fi
+    # Ours-by-hash: an older generated registration (engine bytes moved on) is upgraded;
+    # anything else is the project's own registration and is KEPT, named out loud.
+    rec="$TARGET/$MCP_TSV"
+    cur_sha=$(g_sha256_file "$f")
+    if [ -f "$rec" ] && awk -F'\t' -v s="$cur_sha" '$1=="gob" && $2==".mcp.json" && $3==s {f=1} END{exit !f}' "$rec"; then
+      if [ "${DRY_RUN:-0}" -eq 1 ]; then g_info "dry-run: would update $TARGET/.mcp.json"; return 0; fi
+      printf '%s\n' "$bytes" > "$f" || { g_err "could not write $f"; return 1; }
+      gob_mcp_record
+      g_info "updated $TARGET/.mcp.json (our recorded registration, refreshed to the current engine)"
+      return 0
+    fi
+    g_info "kept $TARGET/.mcp.json (not goblin-stack's registration: yours stays)"
+    return 0
+  fi
+  if [ "${DRY_RUN:-0}" -eq 1 ]; then g_info "dry-run: would write $TARGET/.mcp.json (the gob MCP server)"; return 0; fi
+  printf '%s\n' "$bytes" > "$f" || { g_err "could not write $f"; return 1; }
+  gob_mcp_record
+  g_info "wrote $TARGET/.mcp.json (host marker: $marker — the gate as a tool: node .gob/bin/goblin-mcp.js; the host auto-loads repo .mcp.json)"
+  return 0
+}
 
 # Allow `bash bin/goblin-lib.sh --self-test` and `source bin/goblin-lib.sh`.
 if [ "${BASH_SOURCE[0]}" = "${0}" ]; then

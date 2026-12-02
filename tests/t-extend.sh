@@ -68,17 +68,19 @@ check "(a)  and an absent override file is silent (no noise about it)" \
   "$([ $? -ne 0 ] && echo 0 || echo 1)"
 
 # ===============================================================================================
-# (b) paste the snippet `--library` prints, then the row runs and passes on a clean tree.
+# (b) 0.7.13: `--library` hands the reader a COMMAND, not a snippet. Enable with
+#     `goblin-verify --enable <id>` (the §4 activation path), then the row runs and passes
+#     on a clean tree. Hand-pasting a seven-column row into the local manifest is gone.
 # ===============================================================================================
-SNIP=$(verify --library 2>&1 | sed -n "s/^          \($ROW\t.*\)\$/\1/p")
-check "(b) gob verify --library prints a paste-ready snippet for $ROW (not just the id)" \
-  "$([ -n "$SNIP" ] && [ "$SNIP" != "$ROW" ] && echo 0 || echo 1)"
-printf '%s\n' "$SNIP" > "$LOCAL_REL"
+verify --library 2>&1 | grep -q "enable with: goblin-verify --enable $ROW\b"
+check "(b) gob verify --library's remedy names 'enable with: goblin-verify --enable $ROW' (no snippet to paste)" "$?"
+B=$(verify --enable "$ROW" 2>&1); EN_RC=$?
+check "(b) gob verify --enable $ROW writes the local manifest (exit 0)" "$([ "$EN_RC" -eq 0 ] && echo 0 || echo 1)"
 B=$(verify 2>&1); B_RC=$?
 printf '%s\n' "$B" | grep -qE "^PASS +$ROW\b"
-check "(b) after pasting the snippet, $ROW runs and PASSES on the clean tree" "$?"
+check "(b) after --enable, $ROW runs and PASSES on the clean tree" "$?"
 check "(b)  and the run stays green (exit 0)" "$([ "$B_RC" -eq 0 ] && echo 0 || echo 1)"
-printf '%s\n' "$B" | grep -qE "^      enabled-locally: 1 row\(s\) added by \.gob/manifest/enforcement\.local\.tsv: $ROW\$"
+printf '%s\n' "$B" | grep -qE "^      enabled-locally: 1 row\(s\) added by \.gob/manifest/enforcement\.local\.tsv: $ROW$"
 check "(b)  and the summary names it enabled-locally, set apart from the default set" "$?"
 
 # ===============================================================================================
