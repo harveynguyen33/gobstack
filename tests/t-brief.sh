@@ -9,7 +9,8 @@
 #   B4  broken manifest: first line says so plainly, exit 3 (BRIEF3)
 #   B5  `--brief` + `--json` is an error with a clear message, exit 2
 #   B6  the default (non-brief) output is UNCHANGED: full payloads still print
-#   B7  the brief fix line is the row's remedy — non-empty, never the raw check command
+#   B7  the brief fix text is the row's check command (column 6, verbatim) — the
+#       if_not_why prose (column 7) never appears in --brief (0.7.14)
 #
 # RED on 0.7.11: `--brief` did not exist there (`error: unknown option: --brief`, rc 2),
 # so every assertion here fails on the pre-change tree.
@@ -157,11 +158,27 @@ check "B6b the default output keeps its full payload (not collapsed by --brief's
 printf '%s\n' "$DEF" | grep -q "GT-01"
 check "B6c the default output names the row with its payload" "$?"
 
-# ---- B7: the fix is a remedy, never silence --------------------------------------------------
+# ---- B7: the fix is the check command, never the if_not_why prose (0.7.14) --------------------
+# brief_row fell back to enforcement.tsv column 7 (if_not_why — the row's declared LIMIT)
+# whenever it had no remedy, and the manifest has no remedy column, so the prose was the
+# NORMAL path. An agent reads the brief as the thing to DO. Contract: a failing row's fix
+# text is column 6, the row's check command, verbatim; column 7 stays in --explain under
+# "not covered:". Pinned on SK-05, whose column 7 is prose: an unrecorded pack is dropped
+# into the fixture so SK-05 fails and takes a brief row line.
+mkdir -p "$WORK/repo/.gob/skills/pack-x"
+printf 'vendored after init\n' > "$WORK/repo/.gob/skills/pack-x/SKILL.md"
 brief "$WORK/repo"
-FIX=$(printf '%s\n' "$OUT" | sed '1d' | head -1 | sed -E 's/.* — //')
-[ -n "$FIX" ] && [ "$FIX" != "—" ]
-check "B7a every failing row carries a non-empty fix text" "$?"
+ROW=$(printf '%s\n' "$OUT" | grep -E '^  SK-05 ')
+[ -n "$ROW" ]
+check "B7a the fixture: SK-05 fails and takes a brief row line" "$?"
+FIX=$(printf '%s\n' "$ROW" | sed -E 's/.* — //')
+[ "$FIX" = "goblin-verify --only SK-05" ]
+check "B7b the fix text is the row's check command (column 6, verbatim)" "$?"
+printf '%s\n' "$OUT" | grep -q 'Proves a pack is intact'
+rc=$?
+check "B7c the if_not_why prose (column 7) never appears in the brief" "$([ "$rc" -eq 1 ] && echo 0 || echo 1)"
+mv "$WORK/repo/.gob/skills/pack-x/SKILL.md" "$WORK/packx-skill.bak"
+rmdir "$WORK/repo/.gob/skills/pack-x"
 
 if [ "$fail" -eq 0 ]; then note "t-brief: PASS"; else note "t-brief: FAIL"; fi
 exit "$fail"

@@ -31,7 +31,7 @@
 
 set -uo pipefail
 
-GOBLIN_INSTALL_VERSION="0.7.13"
+GOBLIN_INSTALL_VERSION="0.7.14"
 SELF_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SRC=$(cd "$SELF_DIR/.." && pwd)
 # shellcheck source=goblin-lib.sh

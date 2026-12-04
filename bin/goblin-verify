@@ -19,7 +19,7 @@
 
 set -uo pipefail
 
-GOBLIN_VERIFY_VERSION="0.7.13"
+GOBLIN_VERIFY_VERSION="0.7.14"
 SELF_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=goblin-lib.sh
 . "$SELF_DIR/goblin-lib.sh"
@@ -2567,9 +2567,28 @@ sk04_cell() {
   n=0; for f in .gob/skills/*/SKILL.md .hermes/skills/*/SKILL.md; do [ -e "$f" ] || continue; n=$((n+1)); grep -q "^## What this cannot see" "$f" || { echo "missing cannot-see section: $f"; exit 1; }; done; [ "$n" -gt 0 ] || { echo "no installed skill found"; exit 1; }; exit 0
 }
 
+# 0.7.14 (Q3): SK-04's rule text says "every SHIPPED skill". The shipped tier is what
+# .gob/installed.json records; a pack a user drops into .gob/skills/ after install is
+# not shipped by us — SK-05 is the row that names it unrecorded. The verbatim cell above
+# enumerated the directory, so one foreign file failed SK-02 ("unreachable"), SK-04
+# ("missing cannot-see section") and SK-05 — one condition, three reds, two of them
+# naming the wrong problem. The builtin runs the scoped cell instead.
+sk04_cell_scoped() {
+  local n=0 f h
+  # Two vars: a single var would absorb "path<TAB>hash" (last field takes the rest).
+  while IFS=$'\t' read -r f h; do
+    case "$f" in */SKILL.md) ;; *) continue ;; esac
+    [ -e "$f" ] || continue
+    n=$((n+1))
+    grep -q "^## What this cannot see" "$f" || { echo "missing cannot-see section: $f"; exit 1; }
+  done < <(g_installed_files "$INSTALLED")
+  [ "$n" -gt 0 ] || { echo "no installed skill found"; exit 1; }
+  exit 0
+}
+
 check_sk_04() {
   sk_proc_skip && return 3
-  ( cd "$ROOT" && sk04_cell )
+  ( cd "$ROOT" && sk04_cell_scoped )
 }
 
 check_sk_02() {
@@ -2588,16 +2607,25 @@ check_sk_02() {
   # renders the core-procedures list (frontmatter name — purpose) into the gob block, so a
   # miss means the list was deleted or a procedure was added without a re-install. FAIL,
   # remedy: name it in AGENTS.md's core-procedures block (re-run install).
+  # 0.7.14 (Q3): the reachability half enumerates the SHIPPED tier only — the skills
+  # recorded in .gob/installed.json. A pack a user drops into .gob/skills/ after install
+  # is not shipped by us; SK-05 is the row that names it unrecorded. The 0.7.13 engine
+  # walked the directory here, so one foreign file failed SK-02 ("unreachable"), SK-04
+  # and SK-05 — one condition, three reds, two naming the wrong problem.
   local sk sname cfg
   cfg="$ROOT/AGENTS.md"
   [ -f "$cfg" ] || { printf 'no AGENTS.md at the root — nothing names the core procedures\n'; return 1; }
-  for sk in "$ROOT"/.gob/skills/*/SKILL.md; do
-    [ -f "$sk" ] || continue
-    sname=$(sed -n 's/^name:[[:space:]]*//p' "$sk" | head -n 1)
+  while IFS=$'\t' read -r sk _; do
+    # Scope unchanged from 0.7.13's .gob/skills walk: the reachability half reads the
+    # vendored .gob tier only (the .hermes mirror lives outside the gob block).
+    # Two vars ("_") so sk is the path only — a single var would absorb path<TAB>hash.
+    case "$sk" in .gob/skills/*/SKILL.md) ;; *) continue ;; esac
+    [ -f "$ROOT/$sk" ] || continue
+    sname=$(sed -n 's/^name:[[:space:]]*//p' "$ROOT/$sk" | head -n 1)
     [ -n "$sname" ] || continue
     # Whole-word-ish match on the exact name, so "gob" does not satisfy "goblin-handoff".
     grep -qw "$sname" "$cfg" || { printf 'unreachable core procedure: %s — not named in AGENTS.md\n' "$sname"; bad=1; }
-  done
+  done < <(g_installed_files "$INSTALLED")
   [ "$bad" -eq 0 ] || printf 'remedy: name it in AGENTS.md%s core-procedures block (re-run install)\n' "'"
   [ "$bad" -eq 0 ]
 }
@@ -3551,20 +3579,40 @@ if [ -f "$CONFIG" ]; then
   REQUIRED_CHECKS=$(g_agents_pairs "$CONFIG" 2>/dev/null | awk -F'\t' '$1=="required_checks" {print $2; exit}')
   REQUIRED_CHECKS=$(printf '%s' "$REQUIRED_CHECKS" | tr ',' ' ' | tr -s ' ')
   _rc_any=0
+  _rc_run=$(awk -F'\t' 'NR>1 {print $1}' "$RUN_MANIFEST" 2>/dev/null)
+  _rc_tmp=""
   for _rc_id in $REQUIRED_CHECKS; do
     _rc_any=1
     gob_ed_known "$_rc_id" || { g_err "required_checks: '$_rc_id' names no row in the enforcement manifest or the library — the manifest is broken"; exit 3; }
     case " $LOCAL_DISABLED " in *" $_rc_id "*)
       g_err "required_checks: '$_rc_id' is listed as required but a disabled record turns it off — the manifest contradicts itself"; exit 3 ;;
     esac
+    # 0.7.14 (Q1): a required LIBRARY row that is not in the run set is appended to
+    # the run set FOR THIS RUN ONLY — exactly the way --only appends a library row
+    # (a 7-cell line; no write to any manifest, --enable stays the only thing that
+    # turns a library row on persistently). Without this the main loop, which walks
+    # $RUN_MANIFEST, never reaches the row, skip_or_required_fail is never called
+    # for it, and a repo that names an off row "required" gets a silent PASS.
+    if ! printf '%s\n' "$_rc_run" | grep -Fxq "$_rc_id"; then
+      if [ -z "$_rc_tmp" ]; then
+        [ -n "$LIBRARY_FILE" ] && [ -f "$LIBRARY_FILE" ] || { g_err "required_checks: '$_rc_id' is not in the run set and no library manifest is present"; exit 3; }
+        _rc_tmp=$(mktemp "${TMPDIR:-/tmp}/gob-req.XXXXXX")
+        cp "$RUN_MANIFEST" "$_rc_tmp"
+      fi
+      awk -F'\t' -v x="$_rc_id" 'NR>1 && $1==x {print $1"\t"$2"\t"$3"\t"$4"\t"$5"\t"$6"\t"$7; exit}' \
+        "$LIBRARY_FILE" >> "$_rc_tmp"
+      _rc_run="$_rc_run
+$_rc_id"
+    fi
   done
+  [ -n "$_rc_tmp" ] && RUN_MANIFEST="$_rc_tmp"
   [ "$_rc_any" -eq 1 ] || REQUIRED_CHECKS=""
 fi
 row_required() { case " $REQUIRED_CHECKS " in *" $1 "*) return 0 ;; esac; return 1; }
 skip_or_required_fail() { # <id> <skip-detail>
   if row_required "$1"; then
     FAIL=$((FAIL + 1)); emit "$1" FAIL "required check did not execute: $2"
-    if [ "$BRIEF" -eq 1 ]; then brief_row "$1"; fi
+    if [ "$BRIEF" -eq 1 ]; then brief_row "$1" "required check did not execute: $2"; fi
   else
     SKIP=$((SKIP + 1)); emit "$1" SKIP "$2"
   fi
@@ -3615,12 +3663,22 @@ emit() { # id status detail
   fi
 }
 BRIEF_ROWS=""
-brief_row() { # brief_row <id> — the red brief's one line per failing row
-  # <ID> <title> — <the fix, one line>. The fix is the row's own remedy cell; when the
-  # manifest carries none, the row's check command stands in (derived, never invented).
+brief_row() { # brief_row <id> [fix-override — the required-skip caller passes its failure text]
+  # 0.7.14 (Q2): the brief's fix text is the thing to DO. The line is
+  #   <ID> <title> — <the check command>   (enforcement column 6, verbatim).
+  # brief_row used to fall back to column 7 (if_not_why — the row's declared LIMIT)
+  # whenever g_remedy came up empty, and the run manifest has no remedy column at
+  # all, so the prose was the NORMAL path: an agent read a declared blind spot as
+  # the fix. Column 7 never appears in --brief; it stays in --explain under
+  # "not covered:", labelled for what it is. Two exceptions only: a required-skip
+  # failure passes its own line as fix-override, and a row with a REAL remedy (a
+  # remedy source, not column 7 — library.tsv column 8) carries that remedy.
   local title fix
   title=$(awk -F'\t' -v x="$1" '$1==x {print $3; exit}' "$RUN_MANIFEST")
-  fix=$(g_remedy "$1")
+  fix="${2:-}"
+  if [ -z "$fix" ] && [ -n "$LIBRARY_FILE" ] && [ -f "$LIBRARY_FILE" ]; then
+    fix=$(awk -F'\t' -v x="$1" 'NR>1 && $1==x {r=$8; if (r != "" && r != "—" && r != x) print r; exit}' "$LIBRARY_FILE")
+  fi
   case "$fix" in
     ""|—*) fix=$(awk -F'\t' -v x="$1" '$1==x {print $6; exit}' "$RUN_MANIFEST") ;;
   esac
