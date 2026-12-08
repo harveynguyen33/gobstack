@@ -1184,6 +1184,17 @@ The board is the fleet's fan-out carrier and the only one with a model knob.
 
 **Rule:** role-pinned fan-out goes through the board, never through a bare subagent spawn.
 
+**Steer protocol: a running card is immutable.** Seen twice, in two different projects, at
+the same cost both times: a comment steering a worker mid-run (a changed target commit, a
+narrowed scope) can be silently missed, and the worker lands the original target with a green
+report that is now about the wrong thing. The rule is mechanical, not advisory: comments on a
+RUNNING card are informational only — context, findings, questions — never new instructions.
+ANY change of target or scope is a NEW card (or the current run is stopped and a new card
+carries the change); a comment never re-targets a card that is already running. Upstream
+proposal, not implemented here: the kernel could inject pending comments into a running
+worker's next turn, which would make steering observable — until then, the immutability rule
+is the only safe reading of a comment on a running card.
+
 ### Cron
 
 Measured constraint to state plainly: a non-interactive surface inherits the skills **trust**
