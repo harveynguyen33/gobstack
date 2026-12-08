@@ -30,6 +30,14 @@ Every number here is a measurement with a date, never a copy from a previous rou
 {{GATE2_LINE}}
 - Example of the required form: `typecheck=0 · build=0 · ratchet <n> (ceiling <c>) · <n>/<n> harnesses green · measured {{DATE}}`
 
+## Scope fence (optional — delete the heading when nothing is fenced)
+
+- What this project declares frozen: what a worker must NOT touch, and the gate that proves
+  each one untouched. One line per artefact: the artefact, then its gate.
+- Every later card that touches a fenced artefact's neighbourhood repeats the fence and its
+  gate verbatim — a paraphrase is a different fence.
+- Example of the required form: `public/<dir>/ — do not touch; gate: git diff --stat -- public/<dir>/ prints nothing`
+
 ## Next steps
 
 - Replace the default gate with this project's real commands (playbook P8 step 3) — owner: you, since {{DATE}}.

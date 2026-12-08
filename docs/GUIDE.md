@@ -1152,7 +1152,7 @@ playbook catalogue with its manifest: the procedures below are the ones a verifi
 ### P9 - `goblin-handoff`
 
 - **When:** ending a session, or picking up another's
-- **Steps:** 1 commit uncommitted edits as one internally-consistent wip: commit<br>- 2 write intent / verified state / next steps / what is NOT verified<br>- 3 stale sentences get a dated parenthetical, never deletion<br>- 4 on pickup: verify inherited claims against the artifact
+- **Steps:** 1 commit uncommitted edits as one internally-consistent wip: commit<br>- 2 write intent / verified state / next steps / what is NOT verified<br>- 3 stale sentences get a dated parenthetical, never deletion<br>- 4 on pickup: verify inherited claims against the artifact<br>- 5 when a project declares a frozen artefact, every later card touching its neighbourhood repeats the scope fence and its gate verbatim
 - **Verification:** every gate number in the HANDOFF carries 'measured <date>'; the named HEAD matches git rev-parse --short HEAD; the NOT-verified section is non-empty or says 'nothing outstanding'
 - **Profiles:** any
 - **Role:** judgment
