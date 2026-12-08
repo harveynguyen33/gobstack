@@ -41,6 +41,17 @@ Use when a project has no live lane, or its gates have drifted from what it actu
    the reason (`guarded:` and `produced_by:`), and neither row can tell a real guard from a
    decorative one — that judgement is the human read this skill exists to add.
 
+8. **Treat a reported gate line as untrusted evidence.** A worker's summary of a gate is a
+   claim about a run, not the run: the verifier's own full-suite execution is the only
+   evidence a gate line accepts. Three rules make that mechanical. Any commit that changes
+   what the suite loads (page templates, fixtures, harness config, environment) invalidates
+   every partial green run, so the full suite runs again after such a commit — a green
+   report from before it is not evidence. Evidence carries an exact total (`suite: 232
+   passed, 0 failed`); a total below the project's known baseline, or any FAIL block, is an
+   automatic request for changes. And the day a gate set is first adopted, break one
+   assertion on purpose once and prove the verifier's own run catches it — a verifier that
+   cannot be caught out is decoration.
+
 ## Verification
 
 - The harness prints `PASS`/`FAIL` per assertion and exits non-zero on any failure.
@@ -51,6 +62,8 @@ Use when a project has no live lane, or its gates have drifted from what it actu
 - The map's index and four-H2 entry contract hold (`FM-01`), every declared entry path still
   resolves under `source_root:` and none changed after its `verified:` date (`FM-02`), and the
   declared `verify_doctor:` exits 0 (`VA-01`).
+- A gate line is accepted only with the verifier's own full-suite run behind it: an exact
+  total, no FAIL block, and a re-run after any commit that changed what the suite loads.
 - A `verified:` date advances only for a feature that was actually driven, and only after the P12
   record for the generated skill itself exists.
 
