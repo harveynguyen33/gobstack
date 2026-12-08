@@ -1,3 +1,34 @@
+## 0.7.15 (the undefined-class lint ships as a library row, and four process lessons land in the standards)
+
+- `manifest/library.tsv` + `bin/goblin-verify` — new OFF-by-default library row `UI-02`
+  (`check_ui_02`): every class name a tracked script assigns as a literal (`class=`/`className=`,
+  quoted or template-literal, the `classList` add/remove/toggle/replace arguments,
+  `setAttribute('class', …)`) must match at least one selector in the tracked CSS — a name no
+  selector matches renders the browser's default presentation, which a functional test cannot see.
+  The probe reads comment-blanked source (the HS-03 contract: a class named only in a comment is
+  not a hit), and the row's limits cell states what a text probe cannot see: concatenation and
+  object/variant-map names carry no literal, an interpolated token is not a literal, a multi-line
+  template literal is read a line at a time, framework class-object syntax is not parsed. No
+  tracked stylesheet or script is a SKIP with the reason named (RED1/GREEN1/SKIP1 in
+  `tests/t-verify-red.sh`; the row contract in `tests/t-ui02-rows.sh`, new, run by
+  `tests/run-tests.sh`: fresh install GREEN with the row OFF, the direct drive, the opt-in path).
+- census: the control matrix is now `163 over 67 target rows` (116 `expect_red`, 47
+  `expect_green`); the library is 38 rows; the README counts and the GUIDE catalogue row follow
+  the census, never lead it.
+- `docs/GUIDE.md` — the verify standard (P6, `skills/goblin-verify-author/SKILL.md` step 8):
+  a worker-reported gate line is UNTRUSTED evidence — the verifier's own full-suite run is the
+  only evidence a gate line accepts; any commit that changes what the suite loads invalidates
+  every partial green run; evidence carries an exact total and a total below the known baseline
+  or any FAIL block is an automatic request for changes; the day a gate set is first adopted,
+  one assertion is broken on purpose once to prove the verifier's run catches it.
+- `docs/GUIDE.md` — steer protocol (§18): comments on a RUNNING card are informational only;
+  ANY change of target or scope is a NEW card (or stop + new card). Upstream proposal, not
+  implemented here: the kernel could inject pending comments into a running worker's next turn.
+- `docs/GUIDE.md` (P9 step 5) + `templates/HANDOFF.md.tmpl` — scope fence as an optional
+  HANDOFF slot: what the project declares frozen, one line per artefact with the gate that
+  proves it untouched, and the rule that every later card touching a fenced artefact's
+  neighbourhood repeats the fence and its gate verbatim.
+
 ## 0.7.14 (honesty fixes: a required off-row runs instead of passing silently, a foreign pack is one red not three, and --brief teaches the command)
 
 - `bin/goblin-verify` — `required_checks`: a required id that is not in the run set (an OFF
