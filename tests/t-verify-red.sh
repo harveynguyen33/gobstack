@@ -3,14 +3,14 @@
 # own violation. A verifier that only ever prints GREEN is a failure, and this is the file that
 # proves it is not one. Run by tests/run-tests.sh.
 #
-# One control per target-scope row: 115 `expect_red` call sites and 46 `expect_green`
-# — 161 calls over all 66 of the rule set's target rows (the four source-scope rows
-# carry controls of their own in tests/run-tests.sh). Batch 2b-ii: 37 of those 66 rows are
+# One control per target-scope row: 116 `expect_red` call sites and 47 `expect_green`
+# — 163 calls over all 67 of the rule set's target rows (the four source-scope rows
+# carry controls of their own in tests/run-tests.sh). Batch 2b-ii: 38 of those 67 rows are
 # off-by-default (the LIBRARY, manifest/library.tsv); this file drives them by first enabling
 # them (enable_lib_row) exactly as a repo would, so no moved check loses its control. Measured at
-# this revision: 66 distinct ids against the matrix+library, 0 phantom ids and 0 target row left
+# this revision: 67 distinct ids against the matrix+library, 0 phantom ids and 0 target row left
 # The census is recomputed from this file by tests/t-doc-promises.sh;
-# README's census sentence must read `161 over 66 target rows`.
+# README's census sentence must read `163 over 67 target rows`.
 #
 # The rows whose check column is literally `advisory` carry a WIRE control: it replaces the row's
 # check with a command that fails and proves the row is wired into the runner, not that the rule
@@ -487,7 +487,7 @@ m_tenant_leak()   { printf '\nsee %s/projects for the tenant list\n' "$HOME" >> 
 
 m_archive_flip()  { sed -i 's/^archive: false/archive: true/' AGENTS.md; }
 
-# ---- the 66 target-scope rows, in manifest order ------------------------------
+# ---- the 67 target-scope rows, in manifest order ------------------------------
 expect_red "a manifest with no version"            IN-01 1 m_in_01
 expect_red "one edited byte of the standard"       IN-02 1 m_edit_practice
 expect_red "a manifest row with no check"          IN-03 3 m_blank_row
@@ -1519,6 +1519,28 @@ m_a11y_01()       { m_row_fails A11Y-01; }
 expect_red "A11Y-01 (wired, not biting)" A11Y-01 1 m_a11y_01
 m_ui_01()         { m_row_fails UI-01; }
 expect_red "UI-01 (wired, not biting)" UI-01 1 m_ui_01
+
+# ---- UI-02: the library's declared-but-undefined reference lint (batch F4) ----
+# The planted app/ tree is removed wholesale by restore_all (same shape as the PV-01
+# controls). A planted script-assigned class that no shipped selector defines must be RED;
+# the same tree with the selector defined must be GREEN; a tree with no tracked stylesheet
+# has nothing to match against and must SKIP, not pass by accident.
+m_ui02_undef() {
+  mkdir -p app
+  printf '.a { color: red; }\n' > app/style.css
+  printf 'document.querySelector("#x").classList.add("a", "ghost");\n' > app/main.js
+  git add -A >/dev/null 2>&1; git commit -q -m "test: an undefined script-assigned class" >/dev/null 2>&1
+}
+m_ui02_ok() {
+  mkdir -p app
+  printf '.a { color: red; }\n.ghost { color: blue; }\n' > app/style.css
+  printf 'document.querySelector("#x").classList.add("a", "ghost");\n' > app/main.js
+  git add -A >/dev/null 2>&1; git commit -q -m "test: every script-assigned class defined" >/dev/null 2>&1
+}
+m_ui02_nocss()    { rm -f app/style.css; git add -A >/dev/null 2>&1; git commit -q -m "test: drop the stylesheet" >/dev/null 2>&1; }
+expect_red "UI-02: a planted script-assigned class no selector defines" UI-02 1 m_ui02_undef
+expect_green "UI-02: the same tree with the selector shipped" UI-02 m_ui02_ok
+expect_skip "UI-02: no tracked stylesheet — nothing to match against" UI-02 m_ui02_nocss
 restore_all
 
 FINAL=$(bash .gob/bin/goblin-verify 2>&1); FINAL_RC=$?

@@ -86,7 +86,7 @@ first install.
 A default install into a repo that already has one commit measures this:
 
     20 passed, 0 failed, 0 advisory, 9 skipped
-    library: 37 off-by-default row(s) held but NOT run - discover them with `gob verify --library`
+    library: 38 off-by-default row(s) held but NOT run - discover them with `gob verify --library`
 
 **Nine rows skip**, and every one of them says why in its own line: `AG-01` has no approval record yet
 (`gob approve-agents "<reason>"` writes the first one), the four ban rows (`BN-*`) match only
@@ -252,11 +252,11 @@ rewritten, and the blind spot of each lane it walked. Nothing here is a signatur
 tamper-evidence, not proof ([docs/LIMITS.md](./docs/LIMITS.md)).
 
 The honest failure mode of this kind of tool is a harness that only ever prints green, so this repo runs a
-control for its own rules: `tests/t-verify-red.sh` carries 161 over 66 target rows — 115 `expect_red` and
-46 `expect_green` call sites — and every control has to be made to go RED on the pre-change tree and
+control for its own rules: `tests/t-verify-red.sh` carries 163 over 67 target rows — 116 `expect_red` and
+47 `expect_green` call sites — and every control has to be made to go RED on the pre-change tree and
 GREEN after it.
 
-    bash tests/run-tests.sh          # 33 test scripts, including t-verify-red.sh
+    bash tests/run-tests.sh          # 34 test scripts, including t-verify-red.sh
 
 This is **not a CI product: nothing is installed under `.github/`**, ever — the required-check list and the
 bypass switch live on the forge, where no repo can read them.

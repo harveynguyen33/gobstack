@@ -67,7 +67,7 @@ fi
 for t in t-install-idempotent t-install-feature-map-carry t-install-off-switch t-skills-library t-skills-lock t-install-legacy-skills t-init-upgrade t-install-refusal t-verify-green t-verify-red \
          t-extend t-verify-nested t-uninstall t-doc-sync t-doc-promises t-practice-repin \
          t-render-tokens t-gt03-freshness t-doc-guide t-doc-guide-init t-version-sync \
-         t-init t-init-argguard t-banner-stderr t-shim t-mcp t-hooks t-hvhp-rows t-ag01-rows t-dp-pf-rows t-a11y-ui \
+         t-init t-init-argguard t-banner-stderr t-shim t-mcp t-hooks t-hvhp-rows t-ag01-rows t-dp-pf-rows t-ui02-rows t-a11y-ui \
          t-brief t-bans-nested t-foreign-pack \
          t-mcp-default t-procedures-reachable t-required t-enable t-explain; do
   out=$(bash "tests/$t.sh" 2>&1); rc=$?

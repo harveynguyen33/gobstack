@@ -19,7 +19,7 @@
 
 set -uo pipefail
 
-GOBLIN_VERIFY_VERSION="0.7.14"
+GOBLIN_VERIFY_VERSION="0.7.15"
 SELF_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=goblin-lib.sh
 . "$SELF_DIR/goblin-lib.sh"
@@ -3309,6 +3309,41 @@ g_css_strip_comments() {
   ' "$1"
 }
 
+# g_js_blank_comments — comment-blanked JavaScript-family source with line numbers
+# preserved, for the same reason the source probes blank comments (HS-03 house shape): a
+# comment that quotes a removed class assignment must not read as the assignment still
+# being present. /* ... */ (including across lines) is blanked; // to end of line is
+# blanked except where the `//` is preceded by `:` (a URL scheme, not a comment — the
+# same heuristic as the shipped scaffold and g_css_strip_comments). Every other byte is
+# kept, exactly one output line per input line. Template-literal CONTENT is deliberately
+# not blanked: backtick strings are where class attributes live.
+g_js_blank_comments() {
+  awk '
+    BEGIN { inc = 0 }
+    {
+      out = ""; rest = $0
+      while (length(rest) > 0) {
+        if (inc) {
+          e = index(rest, "*/")
+          if (e == 0) { rest = "" }
+          else { rest = substr(rest, e + 2); inc = 0 }
+        } else {
+          s = index(rest, "/*")
+          h = index(rest, "//")
+          while (h > 1 && substr(rest, h - 1, 1) == ":") {
+            hn = index(substr(rest, h + 2), "//")
+            h = (hn == 0) ? 0 : h + 1 + hn
+          }
+          if (s == 0 && h == 0) { out = out rest; rest = "" }
+          else if (h > 0 && (s == 0 || h < s)) { out = out substr(rest, 1, h - 1); rest = "" }
+          else { out = out substr(rest, 1, s - 1); rest = substr(rest, s + 2); inc = 1 }
+        }
+      }
+      print out
+    }
+  ' "$1"
+}
+
 check_ui_01() {
   local files f n=0 bad=0 stripped hits first
   files=$( cd "$ROOT" && git ls-files '*.css' '*.scss' '*.sass' '*.less' 2>/dev/null \
@@ -3335,6 +3370,99 @@ EOF
   printf '%d tracked stylesheet(s) inspected\n' "$n"
   [ "$bad" -eq 0 ] || return 1
   printf 'every outline:none/0 sits beside a focus rule\n'
+  return 0
+}
+
+# UI-02 — the library's declared-but-undefined reference lint (off by default).
+# Every class name a script assigns as a literal must match at least one selector in the
+# tracked CSS: a name that matches nothing renders the browser's default presentation, and
+# a functional test cannot see a default — the element is there, the assertion passes, the
+# UI is unstyled. Text probes only; what they cannot see is named in the row's why cell.
+check_ui_02() {
+  local css js f defined assigned hits h line body names name rec total=0 bad=0 n=0
+  css=$( cd "$ROOT" && git ls-files '*.css' '*.scss' '*.sass' '*.less' 2>/dev/null \
+         | grep -vE '(^|/)(node_modules|dist|build|out|\.next|coverage|\.gob|\.hermes)/' || true )
+  if [ -z "$css" ]; then
+    printf 'no tracked stylesheet — no selector to match a class name against\n'
+    return 3
+  fi
+  js=$( cd "$ROOT" && git ls-files '*.js' '*.mjs' '*.cjs' '*.ts' '*.tsx' '*.jsx' '*.vue' '*.svelte' 2>/dev/null \
+        | grep -vE '(^|/)(node_modules|dist|build|out|\.next|coverage|\.gob|\.hermes)/' || true )
+  if [ -z "$js" ]; then
+    printf 'tracked stylesheet(s), but no tracked script — nothing assigns a class\n'
+    return 3
+  fi
+
+  # Every `.name` token in the comment-blanked stylesheets is a defined name; bare element
+  # selectors contribute nothing and are dropped by the regex shape itself.
+  defined=$( { while IFS= read -r f; do
+                 [ -n "$f" ] || continue
+                 n=$((n + 1))
+                 g_css_strip_comments "$ROOT/$f"
+               done <<EOF_CSS
+$css
+EOF_CSS
+             } | grep -oE '\.[A-Za-z_][A-Za-z0-9_-]*' | cut -c2- | sort -u )
+  if [ -z "$defined" ]; then
+    printf '%d tracked stylesheet(s) define no class selector — every assigned name is undefined\n' "$n"
+    return 1
+  fi
+
+  # Script-assigned names, one `file:line name` per hit. Probe shapes, literal-only:
+  #   class="a b" / className="a b" (quoted or template-literal), the classList mutation
+  #   calls' arguments, and setAttribute('class', 'a b'). An interpolation is not a
+  #   literal: the tokens before `${` are checked, the interpolated part cannot be.
+  assigned=$( while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    hits=$(g_js_blank_comments "$ROOT/$f" \
+      | grep -nE 'class(Name)?[[:space:]]*=[[:space:]]*["'"'"'`]|classList\.(add|remove|toggle|replace)\(|setAttribute\([[:space:]]*["'"'"']class["'"'"']' || true)
+    [ -n "$hits" ] || continue
+    while IFS= read -r h; do
+      [ -n "$h" ] || continue
+      line=${h%%:*}
+      body=${h#*:}
+      names=$( { printf '%s\n' "$body" \
+                   | grep -oE 'class(Name)?[[:space:]]*=[[:space:]]*["'"'"'`][^"'"'"'`]*' || true; } \
+                 | sed -E 's/^class(Name)?[[:space:]]*=[[:space:]]*["'"'"'`]//; s/\$\{.*//'
+               { printf '%s\n' "$body" \
+                   | grep -oE 'classList\.(add|remove|toggle|replace)\([^)]*\)' || true; } \
+                 | grep -oE '"[^"]*"|'"'"'[^'"'"']*'"'"'|`[^`]*`' \
+                 | sed -E 's/^["'"'"'`]//; s/["'"'"'`]$//'
+               { printf '%s\n' "$body" \
+                   | grep -oE 'setAttribute\([[:space:]]*["'"'"']class["'"'"'][^)]*\)' || true; } \
+                 | grep -oE '"[^"]*"|'"'"'[^'"'"']*'"'"'|`[^`]*`' \
+                 | sed -E 's/^["'"'"'`]//; s/["'"'"'`]$//' \
+                 | grep -vx 'class' || true )
+      { printf '%s\n' "$names" | tr '[:space:]' '\n' | grep -v '^$' || true; } \
+        | while IFS= read -r name; do
+            [ -n "$name" ] || continue
+            printf '%s' "$name" | grep -qE '^[A-Za-z_][A-Za-z0-9_-]*$' || continue
+            printf '%s:%s %s\n' "$f" "$line" "$name"
+          done
+    done <<EOF_HITS
+$hits
+EOF_HITS
+  done <<EOF_JS
+$js
+EOF_JS
+  )
+  while IFS= read -r rec; do
+    [ -n "$rec" ] || continue
+    total=$((total + 1))
+    name=${rec##* }
+    if ! grep -qxF "$name" <<EOF_DEFINED
+$defined
+EOF_DEFINED
+    then
+      bad=1
+      printf '%s — class "%s" is assigned from script but matches no selector in the tracked CSS\n' "${rec% *}" "$name"
+    fi
+  done <<EOF_ASSIGNED
+$assigned
+EOF_ASSIGNED
+  printf '%d script-assigned class name(s) inspected against the tracked CSS\n' "$total"
+  [ "$bad" -eq 0 ] || return 1
+  printf 'every script-assigned class name matches a CSS selector\n'
   return 0
 }
 
