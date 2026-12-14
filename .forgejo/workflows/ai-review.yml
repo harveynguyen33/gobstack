@@ -124,7 +124,7 @@ jobs:
             --pr-number "$GOB_PR" \
             --post
 
-      - name: Notify on ISSUES verdict (ntfy) (engine step 2)
+      - name: Notify on ISSUES verdict (Discord) (engine step 2)
         if: always()
         continue-on-error: true
         env:
@@ -132,13 +132,11 @@ jobs:
           GOB_REPO: ${{ github.repository }}
           GOB_PR: ${{ github.event.number }}
           GOB_PR_URL: ${{ github.server_url }}/${{ github.repository }}/pulls/${{ github.event.number }}
-          NTFY_URL: ${{ secrets.NTFY_URL }}
-          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-          NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           FORGEJO_API_BASE: ${{ secrets.REVIEW_API_BASE }}
         run: |
           set -eu
-          [ -n "$NTFY_URL" ] && [ -n "$NTFY_TOPIC" ] || { echo "ntfy not configured; skipping"; exit 0; }
+          [ -n "$DISCORD_WEBHOOK_URL" ] || { echo "DISCORD_WEBHOOK_URL not configured; skipping"; exit 0; }
           VERDICT="UNKNOWN"
           TOP_ISSUE=""
           API_BASE="${FORGEJO_API_BASE:-$(echo "$GOB_PR_URL" | grep -oE '^[a-z]+://[^/]+')}"
@@ -165,9 +163,12 @@ jobs:
           echo "verdict: $VERDICT"
           [ "$VERDICT" = "ISSUES" ] || exit 0
           TITLE="AI Review: ISSUES on ${GOB_REPO}#${GOB_PR}"
-          curl -sf -X POST -H "Title: ${TITLE}" \
-            ${NTFY_TOKEN:+-H "Authorization: Bearer $NTFY_TOKEN"} \
-            -H "Tags: warning,robot" \
-            -H "Actions: view, Open PR, ${GOB_PR_URL}, clear=true" \
-            -d "${TOP_ISSUE:-Review found issues} — ${GOB_PR_URL}" \
-            "${NTFY_URL}/${NTFY_TOPIC}"
+          # Discord webhook (this replaced the ntfy push on 2026-12-14). The job image
+          # ships node but NOT jq, so build the JSON with node instead of hand-escaping
+          # quotes in bash. Discord's Cloudflare edge rejects non-browser TLS
+          # signatures (error 1010) - a browser User-Agent is required (measured).
+          PAYLOAD=$(TITLE="$TITLE" BODY="${TOP_ISSUE:-Review found issues} - ${GOB_PR_URL}" PRURL="$GOB_PR_URL" \
+            node -e 'process.stdout.write(JSON.stringify({username:"ai-review",embeds:[{title:process.env.TITLE,description:process.env.BODY,url:process.env.PRURL}]}))')
+          curl -sf -X POST -H "Content-Type: application/json" \
+            -H "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0" \
+            -d "$PAYLOAD" "$DISCORD_WEBHOOK_URL"
